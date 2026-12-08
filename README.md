@@ -34,5 +34,12 @@ PWA bez serwera, kont i analityki. Dane zostają w przeglądarce na telefonie.
 
 ## Test lokalny
 
-Aplikacja potrzebuje serwera HTTP (moduły JS i service worker nie działają z `file://`).
-Dowolny serwer statyczny wystarczy, np. `npx serve` albo `python -m http.server`.
+Dwuklik w `uruchom.cmd`. Otworzy się przeglądarka pod adresem `http://localhost:8333/`.
+Okno konsoli musi zostać otwarte, zamknięcie go zatrzymuje aplikację.
+
+Samo otwarcie `index.html` z dysku nie zadziała: moduły JS, wczytywanie `karty.md`
+i service worker wymagają adresu `http://`. `serwer.ps1` to mały serwer w PowerShellu,
+który słucha tylko na tym komputerze.
+
+Na telefonie w tej samej sieci Wi-Fi lokalna wersja nie otworzy się.
+Do tego potrzebny jest hosting (np. GitHub Pages).
