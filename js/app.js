@@ -13,19 +13,42 @@ const DISCLAIMER =
   'Jeśli twój pies idzie wolniej albo szybciej, to też jest w porządku.';
 
 const STAGES = [
-  { n: 1, from: 1, to: 3, name: '3 dni', desc: 'Wyciszenie. Wszystko jest nowe.', cls: 'p1', color: 'var(--s1)' },
-  { n: 2, from: 4, to: 21, name: '3 tygodnie', desc: 'Nauka rytmu domu. Pies pokazuje charakter.', cls: 'p2', color: 'var(--s2)' },
-  { n: 3, from: 22, to: 90, name: '3 miesiące', desc: 'Budowanie zaufania i więzi.', cls: 'p3', color: 'var(--s3)' },
+  { n: 1, from: 1, to: 3, name: '3 dni', desc: 'Wyciszenie. Wszystko jest nowe.' },
+  { n: 2, from: 4, to: 21, name: '3 tygodnie', desc: 'Nauka rytmu domu. Pies pokazuje charakter.' },
+  { n: 3, from: 22, to: 90, name: '3 miesiące', desc: 'Budowanie zaufania i więzi.' },
 ];
+
+const SECTION_ICON = { normal: 'check', dont: 'pause', call: 'phone', other: 'info' };
 
 const FIRST_IDEAS = [
   'Pierwszy spacer', 'Pierwsze merdanie ogonem', 'Pierwszy raz zjadł przy mnie',
   'Pierwsza zabawa', 'Pierwsza drzemka obok mnie', 'Pierwszy raz przyszedł sam',
 ];
 
+// Rysunek psa: zastępuje zdjęcie, dopóki opiekun nie doda własnego.
+const DOG_SVG = `
+<svg viewBox="0 0 200 200" aria-hidden="true">
+  <ellipse cx="100" cy="194" rx="62" ry="6" fill="#23303d" opacity=".08"/>
+  <ellipse cx="100" cy="160" rx="50" ry="38" fill="#e7b276"/>
+  <ellipse cx="100" cy="158" rx="24" ry="28" fill="#fff4e2"/>
+  <ellipse cx="80" cy="190" rx="14" ry="8" fill="#fff4e2"/>
+  <ellipse cx="120" cy="190" rx="14" ry="8" fill="#fff4e2"/>
+  <ellipse cx="60" cy="86" rx="17" ry="32" fill="#b97a43" transform="rotate(18 60 86)"/>
+  <ellipse cx="140" cy="86" rx="17" ry="32" fill="#b97a43" transform="rotate(-18 140 86)"/>
+  <ellipse cx="100" cy="90" rx="44" ry="41" fill="#e7b276"/>
+  <ellipse cx="118" cy="76" rx="14" ry="12" fill="#d39253"/>
+  <ellipse cx="100" cy="108" rx="25" ry="19" fill="#fff4e2"/>
+  <circle cx="84" cy="83" r="5.5" fill="#23303d"/>
+  <circle cx="116" cy="83" r="5.5" fill="#23303d"/>
+  <circle cx="86" cy="81" r="1.8" fill="#fff"/>
+  <circle cx="118" cy="81" r="1.8" fill="#fff"/>
+  <ellipse cx="100" cy="99" rx="9" ry="6.5" fill="#23303d"/>
+  <path d="M100 105v4M100 109q-6 7-12 3M100 109q6 7 12 3" fill="none" stroke="#23303d" stroke-width="2.4" stroke-linecap="round"/>
+  <ellipse cx="100" cy="117" rx="5" ry="6" fill="#ff8a7a"/>
+</svg>`;
+
 const main = document.getElementById('main');
 const tabs = document.getElementById('tabs');
-const topTitle = document.getElementById('top-title');
 
 let CARDS = null;
 let ALWAYS = null;
@@ -36,6 +59,10 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+function icon(name, cls = '') {
+  return `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+
 // Tekst z karty: escapowanie + linki markdown i gołe adresy.
 function rich(s) {
   let out = esc(s);
@@ -43,6 +70,20 @@ function rich(s) {
   out = out.replace(/(^|[\s(–-])(https?:\/\/[^\s<]+)/g, (_, pre, u) => `${pre}<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
   out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
   return out;
+}
+
+function avatar(p) {
+  return `<div class="avatar">${p && p.photo ? `<img src="${p.photo}" alt="${esc(p.name)}">` : DOG_SVG}</div>`;
+}
+
+function bandPaws() {
+  const spots = [[40, 0, -20], [0, 34, 10], [44, 70, -16], [6, 104, 14]];
+  return `<div class="band-paws" aria-hidden="true" style="width:90px;height:140px">${spots.map(([x, y, r]) =>
+    `<svg class="i" style="left:${x}px;top:${y}px;transform:rotate(${r}deg)"><use href="#i-paw"/></svg>`).join('')}</div>`;
+}
+
+function band(inner) {
+  return `<header class="band">${bandPaws()}<div class="wrap">${inner}</div></header>`;
 }
 
 function pluralFirsts(n) {
@@ -86,7 +127,7 @@ function uid() {
   return (crypto.randomUUID && crypto.randomUUID()) || (Date.now().toString(36) + Math.random().toString(36).slice(2));
 }
 
-async function resizePhoto(file, max = 1280) {
+async function resizePhoto(file, max = 1280, square = false) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((resolve, reject) => {
@@ -95,12 +136,17 @@ async function resizePhoto(file, max = 1280) {
       i.onerror = () => reject(new Error('Nie udało się otworzyć zdjęcia.'));
       i.src = url;
     });
-    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-    const w = Math.round(img.naturalWidth * scale);
-    const h = Math.round(img.naturalHeight * scale);
+    let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+    if (square) {
+      const s = Math.min(sw, sh);
+      sx = (sw - s) / 2; sy = (sh - s) / 2; sw = sh = s;
+    }
+    const scale = Math.min(1, max / Math.max(sw, sh));
+    const w = Math.round(sw * scale);
+    const h = Math.round(sh * scale);
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
-    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
     return c.toDataURL('image/jpeg', 0.82);
   } finally {
     URL.revokeObjectURL(url);
@@ -109,7 +155,7 @@ async function resizePhoto(file, max = 1280) {
 
 function setView(html, { tab = null, title = 'Kalendarz 3-3-3' } = {}) {
   main.innerHTML = html;
-  topTitle.textContent = title;
+  document.title = title === 'Kalendarz 3-3-3' ? title : `${title} · Kalendarz 3-3-3`;
   tabs.hidden = !getProfile();
   for (const a of tabs.querySelectorAll('a')) {
     if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
@@ -118,75 +164,109 @@ function setView(html, { tab = null, title = 'Kalendarz 3-3-3' } = {}) {
   window.scrollTo(0, 0);
 }
 
+function hint(text) {
+  return `<p class="hint">${icon('paw')}<span>${esc(text)}</span></p>`;
+}
+
 // ---------- karta ----------
 
-function renderCard(card, { label }) {
-  const sections = card.sections.map(s => `
-    <div class="section ${s.kind}">
-      <h3>${esc(s.title)}</h3>
+function renderSections(card) {
+  return card.sections.map(s => `
+    <section class="sec ${s.kind}">
+      <div class="sec-head"><span class="sec-ico">${icon(SECTION_ICON[s.kind], 'sm')}</span><h3>${esc(s.title)}</h3></div>
       ${s.text.map(t => `<p>${rich(t)}</p>`).join('')}
       ${s.items.length ? `<ul>${s.items.map(i => `<li>${rich(i)}</li>`).join('')}</ul>` : ''}
-    </div>`).join('');
+    </section>`).join('');
+}
 
-  return `
-    <article class="card" aria-labelledby="card-title">
-      <span class="eyebrow">${esc(label)}</span>
-      <h1 id="card-title">${esc(card.title)}</h1>
-      ${card.lead.map(l => `<p class="lead">${rich(l)}</p>`).join('')}
-      ${sections}
-      <div class="sources">${card.sources.map(s => `<p>Źródło: ${rich(s)}</p>`).join('')}</div>
-    </article>
-    ${renderAlways()}
-    <p class="note">${esc(DISCLAIMER)}</p>`;
+function renderSources(list) {
+  return `<div class="sources">${list.map(s => `<p>Źródło: ${rich(s)}</p>`).join('')}</div>`;
 }
 
 function renderAlways() {
   if (!ALWAYS) return '';
   return `
     <details class="always">
-      <summary>${esc(ALWAYS.title)}</summary>
-      ${ALWAYS.lead.map(l => `<p>${rich(l)}</p>`).join('')}
-      ${ALWAYS.sections.map(s => `
-        <div class="section">
-          <h3>${esc(s.title)}</h3>
-          <ul>${s.items.map(i => `<li>${rich(i)}</li>`).join('')}</ul>
-        </div>`).join('')}
-      <div class="sources">${ALWAYS.sources.map(s => `<p>Źródło: ${rich(s)}</p>`).join('')}</div>
+      <summary>${icon('phone', 'sm')}${esc(ALWAYS.title)}</summary>
+      <div class="inner">
+        ${ALWAYS.lead.map(l => `<p>${rich(l)}</p>`).join('')}
+        ${ALWAYS.sections.map(s => `<h3>${esc(s.title)}</h3><ul>${s.items.map(i => `<li>${rich(i)}</li>`).join('')}</ul>`).join('')}
+        ${renderSources(ALWAYS.sources)}
+      </div>
     </details>`;
+}
+
+function meter(day) {
+  return `
+    <div class="meter" aria-hidden="true">
+      <div class="meter-bar">${STAGES.map(s => {
+        const f = day < s.from ? 0 : day >= s.to ? 1 : (day - s.from + 1) / (s.to - s.from + 1);
+        return `<span style="flex:1"><i style="width:${(f * 100).toFixed(1)}%"></i></span>`;
+      }).join('')}</div>
+      <div class="meter-labels">${STAGES.map(s =>
+        `<span style="flex:1" class="${day >= s.from ? 'on' : 'off'}">${esc(s.name)}</span>`).join('')}</div>
+    </div>`;
 }
 
 // ---------- widoki ----------
 
 function viewStart(editing = false) {
   const p = getProfile();
+  let photo = p?.photo || null;
+
   setView(`
-    <div class="card">
-      <h1>${editing ? 'Zmień dane' : 'Witaj w domu'}</h1>
-      <p>${editing ? 'Popraw imię albo datę adopcji.' :
-        'Przez pierwsze 90 dni dostaniesz jedną krótką kartę dziennie. Powie ci, co jest dziś normalne i czego dziś nie wymagać.'}</p>
+    ${band(`
+      <div class="welcome">
+        ${editing ? '' : `<div class="dog">${DOG_SVG}</div>`}
+        <h1>${editing ? 'Zmień dane psa' : 'Witaj w domu'}</h1>
+        <p class="lead" style="margin:10px 0 0">${editing ? 'Popraw imię, datę albo zdjęcie.' :
+          'Przez 90 dni dostaniesz jedną krótką kartę dziennie. Powie ci, co jest dziś normalne i czego dziś nie wymagać.'}</p>
+      </div>`)}
+    <div class="wrap">
       <form id="start-form" novalidate>
-        <label for="name">Jak ma na imię twój pies?</label>
+        <label for="name" style="margin-top:0">Jak ma na imię twój pies?</label>
         <input id="name" name="name" type="text" maxlength="40" autocomplete="off" required value="${esc(p?.name || '')}">
         <label for="adopted">Kiedy pies przyjechał (albo przyjedzie) do domu?</label>
         <input id="adopted" name="adopted" type="date" required value="${esc(p?.adopted || todayISO())}">
-        <p class="small muted" style="margin-top:8px">Ten dzień to dzień 1. Resztę aplikacja policzy sama.</p>
-        <p id="start-error" class="small" role="alert" style="color:var(--warn)"></p>
+        <p class="small muted" style="margin:8px 0 0">Ten dzień to dzień 1. Resztę aplikacja policzy sama.</p>
+        <label for="dog-photo">Zdjęcie psa <span class="muted" style="font-weight:600">(nie musisz)</span></label>
+        <label class="photo-pick" style="margin:0">
+          <span id="dog-avatar">${avatar(p)}</span>
+          <span class="cam">${icon('camera', 'sm')}<span id="dog-photo-label">${photo ? 'Zmień zdjęcie' : 'Dodaj zdjęcie'}</span></span>
+          <input id="dog-photo" type="file" accept="image/*">
+        </label>
+        <p id="start-error" class="err" role="alert"></p>
         <button class="btn block" type="submit">${editing ? 'Zapisz' : 'Zaczynamy'}</button>
-        ${editing ? '<a class="btn ghost block" style="margin-top:10px" href="#/wiecej">Anuluj</a>' : ''}
+        ${editing ? '<a class="btn soft block" style="margin-top:10px" href="#/wiecej">Anuluj</a>' : ''}
       </form>
+      ${hint(DISCLAIMER)}
+      <p class="small muted">Wszystko zostaje na tym telefonie. Bez kont, bez logowania, bez wysyłania danych.</p>
     </div>
-    <p class="note">${esc(DISCLAIMER)}</p>
-    <p class="small muted">Wszystko zostaje na tym telefonie. Bez kont, bez logowania, bez wysyłania danych.</p>
-  `, { tab: editing ? 'wiecej' : null });
+  `, { tab: editing ? 'wiecej' : null, title: editing ? 'Zmień dane' : 'Kalendarz 3-3-3' });
+
+  const err = document.getElementById('start-error');
+  document.getElementById('dog-photo').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      photo = await resizePhoto(file, 600, true);
+      document.getElementById('dog-avatar').innerHTML = avatar({ name: '', photo });
+      document.getElementById('dog-photo-label').textContent = 'Zmień zdjęcie';
+    } catch (ex) { err.textContent = ex.message; }
+  });
 
   document.getElementById('start-form').addEventListener('submit', e => {
     e.preventDefault();
     const name = e.target.name.value.trim();
     const adopted = e.target.adopted.value;
-    const err = document.getElementById('start-error');
     if (!name) { err.textContent = 'Wpisz imię psa.'; e.target.name.focus(); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(adopted)) { err.textContent = 'Wybierz datę adopcji.'; e.target.adopted.focus(); return; }
-    setProfile({ ...(p || {}), name, adopted, remindAt: p?.remindAt || '09:00' });
+    try {
+      setProfile({ ...(p || {}), name, adopted, photo, remindAt: p?.remindAt || '09:00' });
+    } catch {
+      err.textContent = 'Nie udało się zapisać. Spróbuj mniejszego zdjęcia.';
+      return;
+    }
     requestPersistence();
     location.hash = '#/dzis';
   });
@@ -198,113 +278,120 @@ function viewDay(requested) {
   const isToday = requested == null;
   let day = isToday ? today : requested;
 
-  let header = '';
+  let bigLine, subLine, extra = '';
   if (isToday && today < 1) {
-    const left = 1 - today;
-    header = `<p class="note">${esc(p.name)} przyjedzie za ${pluralDni(left)}. Tak wygląda karta pierwszego dnia, żeby nic cię nie zaskoczyło.</p>`;
     day = 1;
+    bigLine = `Za ${pluralDni(1 - today)}`;
+    subLine = `Przyjazd ${formatDateShort(parseISODate(p.adopted))}. Poniżej karta pierwszego dnia.`;
   } else if (isToday && today > LAST_DAY) {
-    header = `
-      <div class="card">
-        <span class="eyebrow">Dzień ${today}</span>
-        <h1>90 dni za wami</h1>
-        <p>Udało się. Cokolwiek jeszcze przed wami, macie już wspólną historię.</p>
-        <a class="btn block" href="#/pamiatka">Zobacz pamiątkę</a>
-      </div>`;
     day = LAST_DAY;
+    bigLine = '90 dni za wami';
+    subLine = 'Macie już wspólną historię.';
+    extra = `<a class="btn block" href="#/pamiatka" style="margin-bottom:18px">${icon('book', 'sm')}Zobacz pamiątkę</a>`;
   }
 
   day = Math.max(1, Math.min(LAST_DAY, day));
   const card = cardForDay(CARDS, day);
-  const dateLabel = formatDateShort(dateOfDay(p.adopted, day));
-  const rangeLabel = card.days[0] === card.days[1]
-    ? `Dzień ${day} z ${LAST_DAY} · ${dateLabel}`
-    : `Dni ${card.days[0]}–${card.days[1]} z ${LAST_DAY}`;
-  const label = `${STAGES[stageOf(day) - 1].name} · ${rangeLabel}`;
+  const single = card.days[0] === card.days[1];
+  if (!bigLine) {
+    bigLine = single ? `Dzień ${day}` : esc(card.title);
+    subLine = single
+      ? `${formatDateShort(dateOfDay(p.adopted, day))} · z ${LAST_DAY}`
+      : `Dni ${card.days[0]}–${card.days[1]} z ${LAST_DAY}`;
+  }
 
   const prev = card.days[0] - 1;
   const next = card.days[1] + 1;
-  const nav = `
-    <nav class="daynav" aria-label="Karty">
-      ${prev >= 1 ? `<a href="#/dzien/${prev}" aria-label="Poprzednia karta">‹</a>` : '<span class="placeholder"></span>'}
-      ${!isToday && today >= 1 ? `<a class="today-link" href="#/dzis">Wróć do dziś</a>` : '<span></span>'}
-      ${next <= LAST_DAY ? `<a href="#/dzien/${next}" aria-label="Następna karta">›</a>` : '<span class="placeholder"></span>'}
-    </nav>`;
+  const showToday = !isToday && today >= 1;
 
-  setView(header + nav + renderCard(card, { label }), {
-    tab: isToday ? 'dzis' : 'os',
-    title: `${p.name} · ${today >= 1 ? 'dzień ' + Math.min(today, LAST_DAY) : 'przed przyjazdem'}`,
-  });
+  setView(`
+    ${band(`
+      <div class="topline">
+        <a class="iconbtn" href="#/dzien/${Math.max(prev, 1)}" aria-label="Poprzednia karta" ${prev < 1 ? 'aria-disabled="true"' : ''}>${icon('left')}</a>
+        ${showToday ? `<a class="btn sun" style="min-height:44px;padding:8px 16px;background:#fff" href="#/dzis">Wróć do dziś</a>` : `<span class="brand">${icon('paw', 'sm')}${esc(STAGES[stageOf(day) - 1].name)}</span>`}
+        <a class="iconbtn" href="#/dzien/${Math.min(next, LAST_DAY)}" aria-label="Następna karta" ${next > LAST_DAY ? 'aria-disabled="true"' : ''}>${icon('right')}</a>
+      </div>
+      <div class="hero">
+        ${avatar(p)}
+        <div class="hero-text">
+          <div class="hero-name">${esc(p.name)}</div>
+          <div class="hero-day">${bigLine}</div>
+          <div class="hero-sub">${esc(subLine)}</div>
+        </div>
+      </div>
+      ${meter(isToday && today < 1 ? 0 : day)}
+    `)}
+    <div class="wrap">
+      ${extra}
+      ${card.lead.map(l => `<p class="lead">${rich(l)}</p>`).join('')}
+      ${renderSections(card)}
+      ${renderSources(card.sources)}
+      ${renderAlways()}
+      ${hint(DISCLAIMER)}
+    </div>
+  `, { tab: isToday ? 'dzis' : 'os', title: `${p.name}: ${single ? 'dzień ' + day : card.title}` });
 }
 
 function viewTimeline() {
   const p = getProfile();
   const today = dayNumber(p.adopted);
-  const pos = Math.max(0, Math.min(100, ((Math.min(today, LAST_DAY) - 0.5) / LAST_DAY) * 100));
-
-  const marker = today >= 1
-    ? `<div class="marker" style="left:${pos}%">${today > LAST_DAY ? 'po 90 dniach' : 'dziś · ' + today}</div>`
-    : `<div class="marker" style="left:0%">przyjazd za ${pluralDni(1 - today)}</div>`;
 
   const stageBlocks = STAGES.map(s => {
-    let items;
-    if (s.n < 3) {
-      const cells = [];
-      for (let d = s.from; d <= s.to; d++) {
-        const cls = d === today ? 'now' : d < today ? 'past' : '';
-        cells.push(`<a class="day ${cls}" href="#/dzien/${d}" ${d === today ? 'aria-current="date"' : ''} aria-label="Dzień ${d}">${d}</a>`);
-      }
-      items = `<div class="days">${cells.join('')}</div>`;
-    } else {
-      const weekly = CARDS.filter(c => c.days[0] >= 22);
-      items = `<div class="days weeks">${weekly.map(c => {
-        const now = today >= c.days[0] && today <= c.days[1];
-        const cls = now ? 'now' : c.days[1] < today ? 'past' : '';
-        return `<a class="day ${cls}" href="#/dzien/${c.days[0]}" ${now ? 'aria-current="date"' : ''}>${esc(c.title)}<br><span class="small">dni ${c.days[0]}–${c.days[1]}</span></a>`;
-      }).join('')}</div>`;
-    }
     const from = formatDate(dateOfDay(p.adopted, s.from));
     const to = formatDate(dateOfDay(p.adopted, s.to));
+    let body;
+    if (s.n < 3) {
+      const steps = [];
+      for (let d = s.from; d <= s.to; d++) {
+        const cls = d === today ? 'now' : d < today ? 'past' : '';
+        steps.push(`<a class="step ${cls}" href="#/dzien/${d}" aria-label="Dzień ${d}${d === today ? ', dziś' : ''}" ${d === today ? 'aria-current="date"' : ''}>${icon('paw')}<b>${d}</b></a>`);
+      }
+      body = `<div class="trail">${steps.join('')}</div>`;
+    } else {
+      body = `<div class="weeks">${CARDS.filter(c => c.days[0] >= 22).map(c => {
+        const now = today >= c.days[0] && today <= c.days[1];
+        const cls = now ? 'now' : c.days[1] < today ? 'past' : '';
+        return `<a class="week ${cls}" href="#/dzien/${c.days[0]}" ${now ? 'aria-current="date"' : ''}>${icon('paw')}<span><b>${esc(c.title)}</b>${now ? ' · teraz' : ''}</span><small>dni ${c.days[0]}–${c.days[1]}</small></a>`;
+      }).join('')}</div>`;
+    }
     return `
-      <section class="stage">
-        <h2><i style="background:${s.color}"></i>Etap ${s.n}: ${esc(s.name)}</h2>
-        <p class="small muted">${esc(s.desc)} Dni ${s.from}–${s.to}, od ${from} do ${to}.</p>
-        ${items}
+      <section class="stage s${s.n}">
+        <div class="stage-head"><h2>${esc(s.name)}</h2><span class="stage-dates">dni ${s.from}–${s.to}</span></div>
+        <p class="small muted" style="margin:0">${esc(s.desc)} Od ${from} do ${to}.</p>
+        ${body}
       </section>`;
   }).join('');
 
+  const status = today < 1 ? `Przyjazd za ${pluralDni(1 - today)}` : today > LAST_DAY ? 'Cała droga przebyta' : `Dziś dzień ${today}`;
+
   setView(`
-    <h1>Oś czasu</h1>
-    <p class="muted">${esc(p.name)} jest z tobą od ${formatDate(parseISODate(p.adopted))}.</p>
-    <div class="timeline" role="img" aria-label="Oś czasu: 3 dni, 3 tygodnie, 3 miesiące. ${today >= 1 ? 'Dziś dzień ' + today + '.' : ''}">
-      <div class="bar-wrap">
-        ${marker}
-        <div class="bar">
-          <span class="p1" style="flex:3"></span><span class="p2" style="flex:18"></span><span class="p3" style="flex:69"></span>
+    ${band(`
+      <div class="hero">
+        ${avatar(p)}
+        <div class="hero-text">
+          <div class="hero-name">Droga ${esc(p.name)}</div>
+          <div class="hero-day">${esc(status)}</div>
+          <div class="hero-sub">Każda łapka to jeden dzień. Stuknij, żeby zobaczyć kartę.</div>
         </div>
       </div>
-      <div class="legend">
-        <div><b><i style="background:var(--s1)"></i>3 dni</b>dni 1–3</div>
-        <div><b><i style="background:var(--s2)"></i>3 tygodnie</b>dni 4–21</div>
-        <div><b><i style="background:var(--s3)"></i>3 miesiące</b>dni 22–90</div>
-      </div>
+      ${meter(Math.max(0, today))}
+    `)}
+    <div class="wrap">
+      ${stageBlocks}
+      ${hint(DISCLAIMER)}
     </div>
-    ${stageBlocks}
-    <p class="note">${esc(DISCLAIMER)}</p>
-  `, { tab: 'os', title: 'Oś czasu' });
+  `, { tab: 'os', title: 'Droga' });
 }
 
-function renderFirst(f, p, { withDelete }) {
+function renderSnap(f, p, { withDelete }) {
   const day = dayNumber(p.adopted, f.date);
   const dayLabel = day >= 1 ? `dzień ${day}` : 'przed przyjazdem';
   return `
-    <article class="card first keepsake-item">
-      ${f.photo ? `<img src="${f.photo}" alt="${esc(f.text)}">` : ''}
-      <div>
-        <div class="meta">${esc(formatDate(parseISODate(f.date)))} · ${dayLabel}</div>
-        <p class="text">${esc(f.text)}</p>
-      </div>
-      ${withDelete ? `<div class="actions no-print"><button class="linkbtn" data-del="${esc(f.id)}">Usuń</button></div>` : ''}
+    <article class="snap ${f.photo ? '' : 'nopic'}">
+      ${f.photo ? `<img src="${f.photo}" alt="">` : ''}
+      <p class="text">${f.photo ? '' : icon('paw')}${esc(f.text)}</p>
+      <div class="meta"><span>${esc(formatDate(parseISODate(f.date)))} · ${dayLabel}</span>
+        ${withDelete ? `<button class="linkbtn no-print" data-del="${esc(f.id)}" aria-label="Usuń wpis: ${esc(f.text)}">Usuń</button>` : ''}</div>
     </article>`;
 }
 
@@ -314,25 +401,31 @@ async function viewFirsts() {
   const today = todayISO();
 
   setView(`
-    <h1>Pierwsze razy</h1>
-    <p class="muted">Zapisuj małe rzeczy. Po 90 dniach złożą się w pamiątkę.</p>
-    <form id="first-form" class="card" novalidate>
-      <label for="first-text" style="margin-top:0">Co się dziś stało po raz pierwszy?</label>
-      <textarea id="first-text" maxlength="200" placeholder="Na przykład: pierwszy raz zasnął przy mnie na kanapie"></textarea>
-      <div class="chips" aria-label="Podpowiedzi">
-        ${FIRST_IDEAS.map(i => `<button type="button" class="chip" data-idea="${esc(i)}">${esc(i)}</button>`).join('')}
-      </div>
-      <label for="first-date">Kiedy?</label>
-      <input id="first-date" type="date" value="${today}" min="${p.adopted}">
-      <label for="first-photo">Zdjęcie (opcjonalnie)</label>
-      <input id="first-photo" type="file" accept="image/*">
-      <img id="first-preview" class="preview-img" alt="" hidden>
-      <p id="first-error" class="small" role="alert" style="color:var(--warn)"></p>
-      <button class="btn block" type="submit">Zapisz</button>
-    </form>
-    <h2>${firsts.length ? 'Wasze pierwsze razy' : 'Jeszcze nic tu nie ma'}</h2>
-    ${firsts.length ? '' : '<p class="muted">Pierwszy wpis może być bardzo mały. Pierwsze wyjście z kryjówki też się liczy.</p>'}
-    <div id="first-list">${firsts.slice().reverse().map(f => renderFirst(f, p, { withDelete: true })).join('')}</div>
+    ${band(`
+      <h1>Pierwsze razy</h1>
+      <p class="lead" style="margin:8px 0 0">Zapisuj małe rzeczy. Po 90 dniach złożą się w pamiątkę.</p>
+    `)}
+    <div class="wrap">
+      <form id="first-form" class="panel" novalidate>
+        <label for="first-text" style="margin-top:0">Co się stało po raz pierwszy?</label>
+        <textarea id="first-text" maxlength="200" placeholder="Na przykład: pierwszy raz zasnął przy mnie na kanapie"></textarea>
+        <div class="chips" aria-label="Podpowiedzi">
+          ${FIRST_IDEAS.map(i => `<button type="button" class="chip" data-idea="${esc(i)}">${esc(i)}</button>`).join('')}
+        </div>
+        <label for="first-date">Kiedy?</label>
+        <input id="first-date" type="date" value="${today}" min="${p.adopted}">
+        <label class="photo-pick">
+          <span class="cam">${icon('camera', 'sm')}<span id="first-photo-label">Dodaj zdjęcie (nie musisz)</span></span>
+          <input id="first-photo" type="file" accept="image/*">
+        </label>
+        <img id="first-preview" class="preview-img" alt="" hidden>
+        <p id="first-error" class="err" role="alert"></p>
+        <button class="btn block" type="submit">Zapisz</button>
+      </form>
+      ${firsts.length ? `<h2 style="margin-top:26px">${pluralFirsts(firsts.length)}</h2>
+        <div id="first-list" class="snaps">${firsts.slice().reverse().map(f => renderSnap(f, p, { withDelete: true })).join('')}</div>`
+        : `<div class="empty"><div style="width:120px;margin:0 auto">${DOG_SVG}</div><p>Jeszcze nic tu nie ma. Pierwsze wyjście z kryjówki też się liczy.</p></div>`}
+    </div>
   `, { tab: 'pierwsze', title: 'Pierwsze razy' });
 
   const form = document.getElementById('first-form');
@@ -357,6 +450,7 @@ async function viewFirsts() {
       photoData = await resizePhoto(file);
       preview.src = photoData;
       preview.hidden = false;
+      document.getElementById('first-photo-label').textContent = 'Zmień zdjęcie';
     } catch (e) {
       err.textContent = e.message;
       photo.value = '';
@@ -378,7 +472,7 @@ async function viewFirsts() {
     }
   });
 
-  document.getElementById('first-list').addEventListener('click', async e => {
+  document.getElementById('first-list')?.addEventListener('click', async e => {
     const id = e.target.closest('[data-del]')?.dataset.del;
     if (!id) return;
     if (!confirm('Usunąć ten wpis? Tego nie da się cofnąć.')) return;
@@ -395,17 +489,25 @@ async function viewKeepsake() {
   const end = dateOfDay(p.adopted, LAST_DAY);
 
   setView(`
-    ${ready ? '' : `<p class="note no-print">Pamiątka jest gotowa w dniu ${LAST_DAY} (${formatDate(end)}). Poniżej podgląd tego, co już się w niej znajdzie.</p>`}
-    <div class="keepsake-head">
-      <div class="muted">${formatDate(parseISODate(p.adopted))} – ${formatDate(end)}</div>
-      <div class="big">${esc(p.name)}<br>Pierwsze 90 dni</div>
-      <p class="muted">${firsts.length ? pluralFirsts(firsts.length) :'Tu pojawią się wasze pierwsze razy.'}</p>
+    <div class="wrap" style="padding-top:calc(18px + env(safe-area-inset-top))">
+      <div class="topline no-print">
+        <a class="iconbtn" href="#/wiecej" aria-label="Wróć" style="background:var(--paper)">${icon('left')}</a>
+        <span></span><span style="width:44px"></span>
+      </div>
+      ${ready ? '' : `<div class="no-print">${hint(`Pamiątka będzie gotowa w dniu ${LAST_DAY}, ${formatDate(end)}. Poniżej podgląd tego, co już się w niej znajdzie.`)}</div>`}
+      <div class="cover">
+        ${avatar(p)}
+        <h1>${esc(p.name)}</h1>
+        <p class="lead" style="margin:6px 0 0">Nasze pierwsze 90 dni</p>
+        <p class="muted">${formatDate(parseISODate(p.adopted))} – ${formatDate(end)}${firsts.length ? ' · ' + pluralFirsts(firsts.length) : ''}</p>
+      </div>
+      ${firsts.length ? `<div class="snaps">${firsts.map(f => renderSnap(f, p, { withDelete: false })).join('')}</div>`
+        : `<p class="empty">Tu pojawią się wasze pierwsze razy.</p>`}
+      <div class="row no-print" style="margin-top:22px">
+        <button class="btn" id="print" ${firsts.length ? '' : 'disabled'}>${icon('printer', 'sm')}Drukuj albo zapisz jako PDF</button>
+      </div>
+      <p class="small muted no-print" style="margin-top:10px">W oknie drukowania wybierz „Zapisz jako PDF”, jeśli wolisz plik.</p>
     </div>
-    <div class="keepsake-list">${firsts.map(f => renderFirst(f, p, { withDelete: false })).join('')}</div>
-    <div class="row no-print">
-      <button class="btn" id="print" ${firsts.length ? '' : 'disabled'}>Drukuj albo zapisz jako PDF</button>
-    </div>
-    <p class="small muted no-print">W oknie drukowania wybierz „Zapisz jako PDF”, jeśli wolisz plik.</p>
   `, { tab: 'wiecej', title: 'Pamiątka' });
 
   document.getElementById('print').addEventListener('click', () => window.print());
@@ -414,43 +516,44 @@ async function viewKeepsake() {
 function viewMore() {
   const p = getProfile();
   setView(`
-    <h1>Więcej</h1>
+    ${band(`<h1>Więcej</h1>`)}
+    <div class="wrap">
+      <section class="panel">
+        <h2>${icon('book')}Pamiątka po 90 dniach</h2>
+        <p>Strona do wydruku z waszymi pierwszymi razami i zdjęciem psa.</p>
+        <a class="btn soft block" href="#/pamiatka">Otwórz pamiątkę</a>
+      </section>
 
-    <section class="card">
-      <h2 style="margin-top:0">Pamiątka po 90 dniach</h2>
-      <p>Strona do wydruku z waszymi pierwszymi razami.</p>
-      <a class="btn ghost block" href="#/pamiatka">Otwórz pamiątkę</a>
-    </section>
+      <section class="panel">
+        <h2>${icon('bell')}Codzienne przypomnienie</h2>
+        <p>Pobierz plik do kalendarza. Codziennie o wybranej godzinie, do dnia ${LAST_DAY}, przypomni ci o karcie dnia.</p>
+        <label for="remind">Godzina</label>
+        <input id="remind" type="time" value="${esc(p.remindAt || '09:00')}" style="max-width:180px">
+        <div class="row"><button class="btn" id="ics">${icon('down', 'sm')}Pobierz przypomnienia</button></div>
+        <p class="small muted" style="margin:10px 0 0">Na iPhonie otwórz plik i wybierz „Dodaj wszystko”. Na Androidzie otwórz go w aplikacji kalendarza.</p>
+      </section>
 
-    <section class="card">
-      <h2 style="margin-top:0">Codzienne przypomnienie</h2>
-      <p>Pobierz plik do kalendarza. Codziennie o wybranej godzinie, aż do dnia ${LAST_DAY}, przypomni ci o karcie dnia.</p>
-      <label for="remind">Godzina</label>
-      <input id="remind" type="time" value="${esc(p.remindAt || '09:00')}">
-      <div class="row"><button class="btn" id="ics">Pobierz przypomnienia (.ics)</button></div>
-      <p class="small muted" style="margin-top:10px">Na iPhonie otwórz plik i wybierz „Dodaj wszystko”. Na Androidzie otwórz go w aplikacji kalendarza.</p>
-    </section>
+      <section class="panel">
+        <h2>${icon('paw')}Twoje dane</h2>
+        <p>Wszystko jest tylko na tym telefonie. Zrób kopię, zanim zmienisz telefon albo wyczyścisz przeglądarkę.</p>
+        <div class="row">
+          <button class="btn soft" id="export">${icon('down', 'sm')}Zapisz kopię</button>
+          <button class="btn soft" id="import-btn">${icon('up', 'sm')}Wczytaj kopię</button>
+        </div>
+        <input id="import" type="file" accept="application/json,.json" hidden>
+        <div class="row">
+          <a class="btn soft" href="#/zmien">${icon('edit', 'sm')}Zmień dane psa</a>
+          <button class="btn danger" id="reset">Usuń wszystko</button>
+        </div>
+      </section>
 
-    <section class="card">
-      <h2 style="margin-top:0">Twoje dane</h2>
-      <p>Wszystko jest tylko na tym telefonie. Zrób kopię, zanim zmienisz telefon albo wyczyścisz przeglądarkę.</p>
-      <div class="row">
-        <button class="btn ghost" id="export">Zapisz kopię (.json)</button>
-        <button class="btn ghost" id="import-btn">Wczytaj kopię</button>
-      </div>
-      <input id="import" type="file" accept="application/json,.json" hidden>
-      <div class="row">
-        <a class="btn ghost" href="#/zmien">Zmień imię lub datę</a>
-        <button class="btn danger" id="reset">Usuń wszystko</button>
-      </div>
-    </section>
-
-    <section class="card">
-      <h2 style="margin-top:0">O regule 3-3-3</h2>
-      <p>${esc(DISCLAIMER)}</p>
-      <p>Karty powstały na podstawie publicznych materiałów schronisk. Przy każdej karcie jest źródło. Wszystkie karty są w jednym pliku, który można dać do przeczytania osobie ze schroniska: <a href="karty.md" target="_blank" rel="noopener">karty.md</a>.</p>
-      <p>Karty mówią, co jest normalne. Nie są planem treningowym i nie zastąpią schroniska, behawiorysty ani weterynarza.</p>
-    </section>
+      <section class="panel">
+        <h2>${icon('info')}O regule 3-3-3</h2>
+        <p>${esc(DISCLAIMER)}</p>
+        <p>Karty powstały na podstawie publicznych materiałów schronisk. Przy każdej karcie jest źródło. Wszystkie karty są w jednym pliku, który można dać do przeczytania osobie ze schroniska: <a href="karty.md" target="_blank" rel="noopener">karty.md</a>.</p>
+        <p style="margin:0">Karty mówią, co jest normalne. Nie są planem treningowym i nie zastąpią schroniska, behawiorysty ani weterynarza.</p>
+      </section>
+    </div>
   `, { tab: 'wiecej', title: 'Więcej' });
 
   const remind = document.getElementById('remind');
@@ -487,7 +590,7 @@ function viewMore() {
   });
 
   document.getElementById('reset').addEventListener('click', async () => {
-    if (!confirm('Usunąć imię, datę i wszystkie pierwsze razy z tego telefonu? Tego nie da się cofnąć. Jeśli chcesz je zachować, najpierw zapisz kopię.')) return;
+    if (!confirm('Usunąć imię, datę, zdjęcie i wszystkie pierwsze razy z tego telefonu? Tego nie da się cofnąć. Jeśli chcesz je zachować, najpierw zapisz kopię.')) return;
     await clearFirsts();
     clearProfile();
     location.hash = '#/start';
@@ -524,7 +627,7 @@ async function init() {
     ({ cards: CARDS, always: ALWAYS } = await loadCards());
     if (!CARDS.length) throw new Error('Plik z kartami jest pusty.');
   } catch (e) {
-    main.innerHTML = `<div class="card"><h1>Nie udało się wczytać kart</h1><p>${esc(e.message)}</p><p>Sprawdź połączenie i odśwież stronę.</p></div>`;
+    main.innerHTML = `<div class="wrap" style="padding-top:40px"><h1>Nie udało się wczytać kart</h1><p>${esc(e.message)}</p><p>Sprawdź połączenie i odśwież stronę.</p></div>`;
     return;
   }
   window.addEventListener('hashchange', route);

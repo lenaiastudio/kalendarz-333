@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Kalendarz 3-3-3</title>
   <meta name="description" content="Pierwsze 3 dni, 3 tygodnie i 3 miesiące z psem ze schroniska. Jedna karta dziennie.">
-  <meta name="theme-color" content="#c8643b">
+  <meta name="theme-color" content="#ffd95a">
+  <meta name="color-scheme" content="light">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -13,23 +14,84 @@
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-paw" viewBox="0 0 24 24">
+        <ellipse cx="5.2" cy="10" rx="2.3" ry="2.9" transform="rotate(-22 5.2 10)"/>
+        <ellipse cx="9.4" cy="5.6" rx="2.4" ry="3.1" transform="rotate(-6 9.4 5.6)"/>
+        <ellipse cx="14.6" cy="5.6" rx="2.4" ry="3.1" transform="rotate(6 14.6 5.6)"/>
+        <ellipse cx="18.8" cy="10" rx="2.3" ry="2.9" transform="rotate(22 18.8 10)"/>
+        <path d="M12 11.2c-3.6 0-7 3.6-7 6.6 0 2.1 1.6 3 3.3 3 1.5 0 2.4-.8 3.7-.8s2.2.8 3.7.8c1.7 0 3.3-.9 3.3-3 0-3-3.4-6.6-7-6.6Z"/>
+      </symbol>
+      <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>
+      </symbol>
+      <symbol id="i-trail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="6" cy="18" r="2.2"/><circle cx="12" cy="11" r="2.2"/><circle cx="18" cy="5" r="2.2"/>
+        <path d="M7.8 16.4 10.3 13M13.8 9.4l2.5-3" stroke-dasharray="1 2.6"/>
+      </symbol>
+      <symbol id="i-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20Z"/>
+      </symbol>
+      <symbol id="i-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M5 7h14M5 12h14M5 17h9"/>
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m5 12.5 4.5 4.5L19 7.5"/>
+      </symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 15c2.5 0 3.5-2 5.5-2s3 2 5.5 2 3.5-2 5-2"/><path d="M4 10c2.5 0 3.5-2 5.5-2s3 2 5.5 2 3.5-2 5-2"/>
+      </symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 4h3.5l1.5 4-2 1.3a11 11 0 0 0 6.7 6.7L16 14l4 1.5V19a1.5 1.5 0 0 1-1.6 1.5C10.6 20 4 13.4 3.5 5.6A1.5 1.5 0 0 1 5 4Z"/>
+      </symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 8h3l1.6-2.5h6.8L17 8h3v11H4Z"/><circle cx="12" cy="13.2" r="3.4"/>
+      </symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>
+      </symbol>
+      <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>
+      </symbol>
+      <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 20h14"/>
+      </symbol>
+      <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5Z"/><path d="M12 6v13.5"/>
+      </symbol>
+      <symbol id="i-printer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="7" rx="2"/><path d="M7 14h10v6H7z"/>
+      </symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/>
+      </symbol>
+      <symbol id="i-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14.5 5.5 8 12l6.5 6.5"/>
+      </symbol>
+      <symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9.5 5.5 16 12l-6.5 6.5"/>
+      </symbol>
+      <symbol id="i-bone" viewBox="0 0 24 24">
+        <path d="M7.2 4.2a2.6 2.6 0 0 1 2.4 3.6l6.6 6.6a2.6 2.6 0 1 1 1.2 4.6 2.6 2.6 0 1 1-4.6 1.2l-6.6-6.6a2.6 2.6 0 1 1-1.2-4.6 2.6 2.6 0 0 1 2.2-4.8Z"/>
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.1"/>
+      </symbol>
+    </defs>
+  </svg>
+
   <a class="skip" href="#main">Przejdź do treści</a>
-  <header class="top">
-    <div class="top-inner">
-      <span class="logo" aria-hidden="true">3·3·3</span>
-      <span id="top-title">Kalendarz 3-3-3</span>
-    </div>
-  </header>
 
   <main id="main" tabindex="-1">
     <p class="loading">Ładuję…</p>
   </main>
 
   <nav class="tabs" id="tabs" hidden aria-label="Główne">
-    <a href="#/dzis" data-tab="dzis"><span aria-hidden="true">☀</span>Dziś</a>
-    <a href="#/os" data-tab="os"><span aria-hidden="true">⟿</span>Oś czasu</a>
-    <a href="#/pierwsze" data-tab="pierwsze"><span aria-hidden="true">✦</span>Pierwsze razy</a>
-    <a href="#/wiecej" data-tab="wiecej"><span aria-hidden="true">⋯</span>Więcej</a>
+    <a href="#/dzis" data-tab="dzis"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Dziś</a>
+    <a href="#/os" data-tab="os"><svg class="i" aria-hidden="true"><use href="#i-trail"/></svg>Droga</a>
+    <a href="#/pierwsze" data-tab="pierwsze"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg>Pierwsze razy</a>
+    <a href="#/wiecej" data-tab="wiecej"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg>Więcej</a>
   </nav>
 
   <noscript><p class="loading">Ta aplikacja potrzebuje włączonego JavaScriptu.</p></noscript>

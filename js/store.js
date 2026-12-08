@@ -85,6 +85,9 @@ export function validateImport(data) {
   if (!p || typeof p.name !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.adopted || '')) {
     throw new Error('W pliku brakuje imienia psa albo daty adopcji.');
   }
+  if (p.photo != null && !(typeof p.photo === 'string' && p.photo.startsWith('data:image/'))) {
+    throw new Error('Zdjęcie psa w pliku jest uszkodzone.');
+  }
   if (!Array.isArray(data.firsts)) throw new Error('W pliku brakuje listy pierwszych razów.');
   for (const f of data.firsts) {
     if (typeof f.id !== 'string' || typeof f.text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) {
@@ -99,7 +102,7 @@ export function validateImport(data) {
 
 export async function importData(data) {
   validateImport(data);
-  setProfile({ name: data.profile.name.slice(0, 40), adopted: data.profile.adopted, remindAt: data.profile.remindAt || '09:00' });
+  setProfile({ name: data.profile.name.slice(0, 40), adopted: data.profile.adopted, remindAt: data.profile.remindAt || '09:00', photo: data.profile.photo || null });
   await clearFirsts();
   for (const f of data.firsts) {
     await saveFirst({
