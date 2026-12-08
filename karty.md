@@ -21,8 +21,11 @@ Plik można przeczytać i poprawić bez znajomości programowania.
 - Sekcje `### Co jest dziś normalne`, `### Czego dziś nie wymagać`
   i opcjonalnie `### Kiedy zadzwonić` zawierają punkty zaczynające się od `- `.
 - Linia `Źródło:` podaje źródło. Może być kilka takich linii.
-- Sekcja z `Dni: zawsze` jest pokazywana pod każdą kartą.
-- Sekcje bez linii `Dni:` (jak ta) aplikacja pomija.
+- Sekcja z `Dni: zawsze` jest pokazywana pod każdą kartą i na ekranie Pomoc.
+- Sekcja z `Dni: pomoc` jest pokazywana na ekranie Pomoc.
+- Sekcja z linią `Etap: 1`, `Etap: 2` albo `Etap: 3` to zapowiedź etapu.
+  Aplikacja pokazuje ją kilka dni przed jego początkiem, w części „Co was wkrótce czeka”.
+- Sekcje bez linii `Dni:` ani `Etap:` (jak ta) aplikacja pomija.
 
 ## Źródła
 
@@ -53,6 +56,45 @@ Te sygnały nie są „etapem”. Przy nich nie czekaj, tylko zadzwoń.
 
 Źródło: San Francisco SPCA, „The 3-3-3 Guideline” – https://www.sfspca.org/blog/3-3-3-guideline/
 Źródło: Wrocław, WrocŁapki, „Pierwsze dni po adopcji” – https://www.wroclaw.pl/adopcja-zwierzat/socjalizacja-i-adaptacja-zwierzat-w-domu
+
+## Jak wybrać behawiorystę
+Dni: pomoc
+
+Jeśli masz wątpliwości, rozmowa ze specjalistą to dobry krok, a nie porażka.
+
+### Od czego zacząć
+- Zadzwoń najpierw do schroniska. Zna twojego psa i może polecić zaufaną osobę.
+- Wybierz kogoś, kto pracuje metodami opartymi na nagrodach.
+- Unikaj osób, które polecają kolczatki, obroże elektryczne albo kary.
+
+Źródło: Wrocław, WrocŁapki, „Pierwsze dni po adopcji” – https://www.wroclaw.pl/adopcja-zwierzat/socjalizacja-i-adaptacja-zwierzat-w-domu
+Źródło: San Francisco SPCA, „The 3-3-3 Guideline” – https://www.sfspca.org/blog/3-3-3-guideline/
+
+---
+
+## Pierwsze 3 dni
+Etap: 1
+
+Pies będzie się wyciszał. Może się chować, mało jeść i unikać kontaktu. Przygotuj mu spokojny kąt i jeden albo dwa pokoje na start.
+
+Źródło: San Francisco SPCA, „The 3-3-3 Guideline” – https://www.sfspca.org/blog/3-3-3-guideline/
+Źródło: Wrocław, WrocŁapki, „Pierwsze dni po adopcji” – https://www.wroclaw.pl/adopcja-zwierzat/socjalizacja-i-adaptacja-zwierzat-w-domu
+
+## Pierwsze 3 tygodnie
+Etap: 2
+
+Pies zacznie uczyć się rytmu domu i pokazywać charakter. Może więcej szczekać i gryźć rzeczy. To czas, żeby po kolei poznawał domowników i inne zwierzęta.
+
+Źródło: San Francisco SPCA, „The 3-3-3 Guideline” – https://www.sfspca.org/blog/3-3-3-guideline/
+Źródło: Humane Society of the Pikes Peak Region, „The 3-3-3 rule” – https://www.hsppr.org/the-3-3-3-rule-your-guide-to-a-successful-dog-adoption/
+
+## Pierwsze 3 miesiące
+Etap: 3
+
+Pies coraz bardziej ufa i ma swoją rutynę. Przychodzi czas na stały ruch i spokojną naukę metodami opartymi na nagrodach.
+
+Źródło: San Francisco SPCA, „The 3-3-3 Guideline” – https://www.sfspca.org/blog/3-3-3-guideline/
+Źródło: Humane Society of the Pikes Peak Region, „The 3-3-3 rule” – https://www.hsppr.org/the-3-3-3-rule-your-guide-to-a-successful-dog-adoption/
 
 ---
 

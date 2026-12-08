@@ -1,7 +1,7 @@
 import { loadCards, cardForDay } from './cards.js';
 import {
   getProfile, setProfile, clearProfile, listFirsts, saveFirst, deleteFirst, clearFirsts,
-  exportData, importData, requestPersistence,
+  exportData, importData, requestPersistence, cleanContacts,
 } from './store.js';
 import {
   LAST_DAY, dayNumber, dateOfDay, stageOf, todayISO, formatDate, formatDateShort, pluralDni, parseISODate,
@@ -18,7 +18,14 @@ const STAGES = [
   { n: 3, from: 22, to: 90, name: '3 miesiące', desc: 'Budowanie zaufania i więzi.' },
 ];
 
-const SECTION_ICON = { normal: 'check', dont: 'pause', call: 'phone', other: 'info' };
+const CONTACTS = [
+  { kind: 'shelter', label: 'Schronisko', person: true, hint: 'Pierwszy telefon przy każdej wątpliwości.' },
+  { kind: 'vet', label: 'Weterynarz', person: false, hint: 'Zdrowie, jedzenie, objawy.' },
+  { kind: 'emergency', label: 'Całodobowa lecznica', person: false, hint: 'Na noc i weekend.' },
+  { kind: 'behaviorist', label: 'Behawiorysta', person: false, hint: 'Najlepiej z polecenia schroniska.' },
+];
+
+const SECTION_ICON ={ normal: 'check', dont: 'pause', call: 'phone', other: 'info' };
 
 const FIRST_IDEAS = [
   'Pierwszy spacer', 'Pierwsze merdanie ogonem', 'Pierwszy raz zjadł przy mnie',
@@ -52,6 +59,8 @@ const tabs = document.getElementById('tabs');
 
 let CARDS = null;
 let ALWAYS = null;
+let HELP = null;
+let PREVIEWS = {};
 
 // ---------- pomocnicze ----------
 
@@ -168,6 +177,126 @@ function hint(text) {
   return `<p class="hint">${icon('paw')}<span>${esc(text)}</span></p>`;
 }
 
+// Stale widoczne przypomnienie, że reguła jest orientacyjna.
+function ruleChip() {
+  return `<a class="rule-chip" href="#/regula">${icon('info', 'sm')}<span>Orientacyjnie. Każdy pies ma swoje tempo.</span>${icon('right', 'sm')}</a>`;
+}
+
+function ruleExplainer() {
+  return `
+    <div class="stages3">
+      ${STAGES.map(s => `
+        <div class="stage3 s${s.n}">
+          <b>${esc(s.name)}</b>
+          <span>${esc(s.desc)}</span>
+        </div>`).join('')}
+    </div>
+    <ul class="truths">
+      <li>${icon('check', 'sm')}<span><b>To orientacyjna wskazówka, a nie harmonogram.</b> Schroniska używają jej, żeby pokazać, że oswajanie trwa.</span></li>
+      <li>${icon('paw', 'sm')}<span><b>Każdy pies ma swoje tempo.</b> Wiek, przeszłość i charakter mają znaczenie. Adaptacja trwa od tygodnia do kilku miesięcy.</span></li>
+      <li>${icon('heart', 'sm')}<span><b>Wolniej nie znaczy źle.</b> Jeśli coś cię niepokoi, zadzwoń do schroniska. Od tego jest.</span></li>
+    </ul>
+    <div class="sources">
+      <p>Źródło: San Francisco SPCA, „The 3-3-3 Guideline” – <a href="https://www.sfspca.org/blog/3-3-3-guideline/" target="_blank" rel="noopener">https://www.sfspca.org/blog/3-3-3-guideline/</a></p>
+      <p>Źródło: Wrocław, WrocŁapki, „Pierwsze dni po adopcji” – <a href="https://www.wroclaw.pl/adopcja-zwierzat/socjalizacja-i-adaptacja-zwierzat-w-domu" target="_blank" rel="noopener">https://www.wroclaw.pl/adopcja-zwierzat/socjalizacja-i-adaptacja-zwierzat-w-domu</a></p>
+    </div>`;
+}
+
+function telHref(phone) {
+  const n = String(phone || '').replace(/[^\d+]/g, '');
+  return n ? `tel:${n}` : '';
+}
+
+function callButton(c, label) {
+  const href = telHref(c && c.phone);
+  if (!href) return '';
+  return `<a class="btn call" href="${href}">${icon('phone', 'sm')}${esc(label)}</a>`;
+}
+
+function contactRows(p) {
+  const cs = cleanContacts(p.contacts);
+  return CONTACTS.map(({ kind, label, hint: h }) => {
+    const c = cs[kind];
+    const href = telHref(c.phone);
+    const who = [c.name, c.person].filter(Boolean).join(' · ');
+    return `
+      <div class="contact ${href ? '' : 'empty-contact'}">
+        <div class="contact-text">
+          <b>${esc(label)}</b>
+          <span>${who ? esc(who) : esc(h)}</span>
+          ${href ? `<span class="tel">${esc(c.phone)}</span>` : ''}
+        </div>
+        ${href ? `<a class="iconbtn callbtn" href="${href}" aria-label="Zadzwoń: ${esc(label)}">${icon('phone')}</a>`
+          : `<a class="addlink" href="#/kontakty">Dodaj</a>`}
+      </div>`;
+  }).join('');
+}
+
+function contactFields(kinds, p) {
+  const cs = cleanContacts(p && p.contacts);
+  return CONTACTS.filter(c => kinds.includes(c.kind)).map(({ kind, label, person }) => `
+    <fieldset class="cfield">
+      <legend>${esc(label)}</legend>
+      <label for="c-${kind}-name">Nazwa</label>
+      <input id="c-${kind}-name" type="text" maxlength="80" autocomplete="off" value="${esc(cs[kind].name)}">
+      ${person ? `<label for="c-${kind}-person">Osoba kontaktowa</label>
+      <input id="c-${kind}-person" type="text" maxlength="80" autocomplete="off" value="${esc(cs[kind].person)}">` : ''}
+      <label for="c-${kind}-phone">Telefon</label>
+      <input id="c-${kind}-phone" type="tel" maxlength="30" autocomplete="off" inputmode="tel" value="${esc(cs[kind].phone)}">
+    </fieldset>`).join('');
+}
+
+function readContactFields(p) {
+  const cs = cleanContacts(p && p.contacts);
+  for (const { kind } of CONTACTS) {
+    for (const f of ['name', 'person', 'phone']) {
+      const el = document.getElementById(`c-${kind}-${f}`);
+      if (el) cs[kind][f] = el.value.trim();
+    }
+  }
+  return cs;
+}
+
+const NOTES_PLACEHOLDER = 'Na przykład:\nBoi się mężczyzn w czapkach\nNie zna kotów\nW schronisku jadł karmę X\nNie lubi dotykania łap';
+
+function notesList(p) {
+  const lines = String(p.notes || '').split('\n').map(s => s.trim()).filter(Boolean);
+  return lines.length ? `<ul class="notes">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
+}
+
+function comingUp(p, day, before) {
+  const items = [];
+  if (before > 0) {
+    const pv = PREVIEWS[1];
+    if (pv) items.push({ when: `Za ${pluralDni(before)}`, title: 'Przyjazd i pierwsze 3 dni', text: pv.lead.join(' ') });
+  } else {
+    const card = cardForDay(CARDS, day);
+    const next = card.days[1] + 1;
+    if (next <= LAST_DAY) {
+      const nc = cardForDay(CARDS, next);
+      items.push({ when: next === day + 1 ? 'Jutro' : `Od dnia ${next}`, title: nc.title, text: nc.lead[0] || '' });
+    }
+    const s = stageOf(day);
+    if (s < 3) {
+      const ns = STAGES[s];
+      const left = ns.from - day;
+      const pv = PREVIEWS[ns.n];
+      if (left <= 3 && pv) items.push({ when: left === 1 ? 'Jutro' : `Za ${pluralDni(left)}`, title: `Nowy etap: ${ns.name}`, text: pv.lead.join(' ') });
+    }
+  }
+  if (!items.length) return '';
+  return `
+    <section class="panel coming">
+      <h2>${icon('trail')}Co was wkrótce czeka</h2>
+      ${items.map(i => `
+        <div class="coming-item">
+          <span class="when">${esc(i.when)}</span>
+          <b>${esc(i.title)}</b>
+          <p>${rich(i.text)}</p>
+        </div>`).join('')}
+    </section>`;
+}
+
 // ---------- karta ----------
 
 function renderSections(card) {
@@ -210,18 +339,16 @@ function meter(day) {
 
 // ---------- widoki ----------
 
-function viewStart(editing = false) {
+function viewStart(editing = false, step = 1) {
+  if (!editing && step === 1) return viewIntro();
   const p = getProfile();
   let photo = p?.photo || null;
 
   setView(`
     ${band(`
-      <div class="welcome">
-        ${editing ? '' : `<div class="dog">${DOG_SVG}</div>`}
-        <h1>${editing ? 'Zmień dane psa' : 'Witaj w domu'}</h1>
-        <p class="lead" style="margin:10px 0 0">${editing ? 'Popraw imię, datę albo zdjęcie.' :
-          'Przez 90 dni dostaniesz jedną krótką kartę dziennie. Powie ci, co jest dziś normalne i czego dziś nie wymagać.'}</p>
-      </div>`)}
+      ${editing ? '' : stepDots(2)}
+      <h1>${editing ? 'Zmień dane psa' : 'Twój pies'}</h1>
+      <p class="lead" style="margin:10px 0 0">${editing ? 'Popraw imię, datę albo zdjęcie.' : 'Imię, dzień przyjazdu i zdjęcie, jeśli chcesz.'}</p>`)}
     <div class="wrap">
       <form id="start-form" novalidate>
         <label for="name" style="margin-top:0">Jak ma na imię twój pies?</label>
@@ -236,11 +363,10 @@ function viewStart(editing = false) {
           <input id="dog-photo" type="file" accept="image/*">
         </label>
         <p id="start-error" class="err" role="alert"></p>
-        <button class="btn block" type="submit">${editing ? 'Zapisz' : 'Zaczynamy'}</button>
+        <button class="btn block" type="submit">${editing ? 'Zapisz' : 'Dalej'}</button>
         ${editing ? '<a class="btn soft block" style="margin-top:10px" href="#/wiecej">Anuluj</a>' : ''}
       </form>
-      ${hint(DISCLAIMER)}
-      <p class="small muted">Wszystko zostaje na tym telefonie. Bez kont, bez logowania, bez wysyłania danych.</p>
+      <p class="small muted" style="margin-top:16px">Wszystko zostaje na tym telefonie. Bez kont, bez logowania, bez wysyłania danych.</p>
     </div>
   `, { tab: editing ? 'wiecej' : null, title: editing ? 'Zmień dane' : 'Kalendarz 3-3-3' });
 
@@ -268,7 +394,59 @@ function viewStart(editing = false) {
       return;
     }
     requestPersistence();
+    if (editing) location.hash = '#/dzis';
+    else viewShelterStep();
+  });
+}
+
+function stepDots(n) {
+  return `<div class="stepdots" aria-label="Krok ${n} z 3">${[1, 2, 3].map(i => `<span class="${i <= n ? 'on' : ''}"></span>`).join('')}<small>Krok ${n} z 3</small></div>`;
+}
+
+// Krok 1: najpierw wyjaśnienie reguły.
+function viewIntro() {
+  setView(`
+    ${band(`
+      <div class="welcome">
+        ${stepDots(1)}
+        <div class="dog">${DOG_SVG}</div>
+        <h1>Witaj w domu</h1>
+        <p class="lead" style="margin:10px 0 0">Przez 90 dni dostaniesz jedną krótką kartę dziennie. Powie ci, co jest dziś normalne i czego dziś nie wymagać.</p>
+      </div>`)}
+    <div class="wrap">
+      <h2>Jak działa reguła 3-3-3</h2>
+      ${ruleExplainer()}
+      <button class="btn block" id="intro-next" style="margin-top:18px">Dalej</button>
+    </div>
+  `, { title: 'Kalendarz 3-3-3' });
+  document.getElementById('intro-next').addEventListener('click', () => viewStart(false, 2));
+}
+
+// Krok 3: schronisko i to, co powiedziało o psie. Można pominąć.
+function viewShelterStep() {
+  const p = getProfile();
+  setView(`
+    ${band(`
+      ${stepDots(3)}
+      <h1>Schronisko</h1>
+      <p class="lead" style="margin:10px 0 0">Kontakt i to, co mówili przy adopcji. Będzie pod ręką, gdy pojawią się wątpliwości.</p>`)}
+    <div class="wrap">
+      <form id="shelter-form" novalidate>
+        ${contactFields(['shelter'], p)}
+        <label for="notes">Na co uważać? Co powiedzieli w schronisku?</label>
+        <textarea id="notes" maxlength="2000" rows="5" placeholder="${esc(NOTES_PLACEHOLDER)}">${esc(p.notes || '')}</textarea>
+        <p class="small muted" style="margin:6px 0 0">Jedna rzecz w linii. Możesz uzupełnić później w zakładce Pomoc.</p>
+        <button class="btn block" type="submit" style="margin-top:18px">Zaczynamy</button>
+        <a class="btn soft block" href="#/dzis" style="margin-top:10px">Pomiń na razie</a>
+      </form>
+    </div>
+  `, { title: 'Schronisko' });
+  document.getElementById('shelter-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const cur = getProfile();
+    setProfile({ ...cur, contacts: readContactFields(cur), notes: document.getElementById('notes').value.trim() });
     location.hash = '#/dzis';
+    if (location.hash === '#/dzis') route();
   });
 }
 
@@ -320,14 +498,22 @@ function viewDay(requested) {
         </div>
       </div>
       ${meter(isToday && today < 1 ? 0 : day)}
+      ${ruleChip()}
     `)}
     <div class="wrap">
       ${extra}
       ${card.lead.map(l => `<p class="lead">${rich(l)}</p>`).join('')}
       ${renderSections(card)}
       ${renderSources(card.sources)}
+      ${p.notes ? `
+        <section class="panel notes-panel">
+          <h2>${icon('paw')}Ze schroniska: na co uważać</h2>
+          ${notesList(p)}
+          <a class="small" href="#/kontakty">Zmień notatki</a>
+        </section>` : ''}
+      ${isToday ? comingUp(p, day, today < 1 ? 1 - today : 0) : ''}
       ${renderAlways()}
-      ${hint(DISCLAIMER)}
+      <a class="btn soft block" href="#/pomoc" style="margin-top:12px">${icon('phone', 'sm')}Kontakty i pomoc</a>
     </div>
   `, { tab: isToday ? 'dzis' : 'os', title: `${p.name}: ${single ? 'dzień ' + day : card.title}` });
 }
@@ -375,10 +561,10 @@ function viewTimeline() {
         </div>
       </div>
       ${meter(Math.max(0, today))}
+      ${ruleChip()}
     `)}
     <div class="wrap">
       ${stageBlocks}
-      ${hint(DISCLAIMER)}
     </div>
   `, { tab: 'os', title: 'Droga' });
 }
@@ -543,15 +729,17 @@ function viewMore() {
         <input id="import" type="file" accept="application/json,.json" hidden>
         <div class="row">
           <a class="btn soft" href="#/zmien">${icon('edit', 'sm')}Zmień dane psa</a>
+          <a class="btn soft" href="#/kontakty">${icon('phone', 'sm')}Kontakty i notatki</a>
+        </div>
+        <div class="row">
           <button class="btn danger" id="reset">Usuń wszystko</button>
         </div>
       </section>
 
       <section class="panel">
         <h2>${icon('info')}O regule 3-3-3</h2>
-        <p>${esc(DISCLAIMER)}</p>
-        <p>Karty powstały na podstawie publicznych materiałów schronisk. Przy każdej karcie jest źródło. Wszystkie karty są w jednym pliku, który można dać do przeczytania osobie ze schroniska: <a href="karty.md" target="_blank" rel="noopener">karty.md</a>.</p>
-        <p style="margin:0">Karty mówią, co jest normalne. Nie są planem treningowym i nie zastąpią schroniska, behawiorysty ani weterynarza.</p>
+        <p>Jak działa reguła, skąd są karty i czego aplikacja nie robi.</p>
+        <a class="btn soft block" href="#/regula">Przeczytaj</a>
       </section>
     </div>
   `, { tab: 'wiecej', title: 'Więcej' });
@@ -598,6 +786,98 @@ function viewMore() {
   });
 }
 
+function viewRule() {
+  setView(`
+    ${band(`
+      <h1>Reguła 3-3-3</h1>
+      <p class="lead" style="margin:10px 0 0">Pierwsze 3 dni, 3 tygodnie i 3 miesiące w nowym domu.</p>`)}
+    <div class="wrap">
+      ${ruleExplainer()}
+      <section class="panel" style="margin-top:20px">
+        <h2>${icon('book')}Skąd są karty</h2>
+        <p>Karty powstały na podstawie publicznych materiałów schronisk. Przy każdej karcie jest źródło. Źródła opisują etapy, a podział na dni to nasz podział, żeby co dzień była jedna krótka wiadomość.</p>
+        <p>Wszystkie karty są w jednym pliku, który można dać do przeczytania osobie ze schroniska: <a href="karty.md" target="_blank" rel="noopener">karty.md</a>.</p>
+        <p style="margin:0">Karty mówią, co jest normalne. Nie są planem treningowym i nie zastąpią schroniska, behawiorysty ani weterynarza.</p>
+      </section>
+    </div>
+  `, { tab: null, title: 'Reguła 3-3-3' });
+}
+
+function viewHelp() {
+  const p = getProfile();
+  const cs = cleanContacts(p.contacts);
+  const always = ALWAYS ? `
+    <section class="panel urgent">
+      <h2>${icon('phone')}${esc(ALWAYS.title)}</h2>
+      ${ALWAYS.lead.map(l => `<p>${rich(l)}</p>`).join('')}
+      ${ALWAYS.sections.map(s => {
+        const t = s.title.toLowerCase();
+        const btn = t.includes('schronisk') ? callButton(cs.shelter, 'Zadzwoń do schroniska')
+          : t.includes('weterynarz') ? callButton(cs.vet, 'Zadzwoń do weterynarza') || callButton(cs.emergency, 'Zadzwoń do lecznicy') : '';
+        return `<h3>${esc(s.title)}</h3><ul>${s.items.map(i => `<li>${rich(i)}</li>`).join('')}</ul>${btn}`;
+      }).join('')}
+      ${renderSources(ALWAYS.sources)}
+    </section>` : '';
+
+  setView(`
+    ${band(`
+      <h1>Pomoc</h1>
+      <p class="lead" style="margin:10px 0 0">Masz wątpliwości? To normalne. Tu masz wszystko pod ręką.</p>
+      ${ruleChip()}`)}
+    <div class="wrap">
+      <section class="panel">
+        <h2>${icon('phone')}Kontakty</h2>
+        <div class="contacts">${contactRows(p)}</div>
+        <a class="btn soft block" href="#/kontakty" style="margin-top:12px">${icon('edit', 'sm')}Uzupełnij kontakty</a>
+      </section>
+
+      <section class="panel notes-panel">
+        <h2>${icon('paw')}Ze schroniska: na co uważać</h2>
+        ${notesList(p) || '<p class="muted">Zapisz, co powiedzieli w schronisku: czego pies się boi, co jadł, czego nie lubi.</p>'}
+        <a class="btn soft block" href="#/kontakty" style="margin-top:8px">${icon('edit', 'sm')}${p.notes ? 'Zmień notatki' : 'Dodaj notatki'}</a>
+      </section>
+
+      ${always}
+
+      ${HELP ? `
+        <section class="panel">
+          <h2>${icon('heart')}${esc(HELP.title)}</h2>
+          ${HELP.lead.map(l => `<p>${rich(l)}</p>`).join('')}
+          ${HELP.sections.map(s => `<ul class="plain">${s.items.map(i => `<li>${rich(i)}</li>`).join('')}</ul>`).join('')}
+          ${callButton(cs.behaviorist, 'Zadzwoń do behawiorysty')}
+          <p class="small muted" style="margin:10px 0 0">Aplikacja nie poleca konkretnych osób. Najlepiej zna je schronisko.</p>
+          ${renderSources(HELP.sources)}
+        </section>` : ''}
+    </div>
+  `, { tab: 'pomoc', title: 'Pomoc' });
+}
+
+function viewContacts() {
+  const p = getProfile();
+  setView(`
+    ${band(`
+      <h1>Kontakty i notatki</h1>
+      <p class="lead" style="margin:10px 0 0">Zostają tylko na tym telefonie.</p>`)}
+    <div class="wrap">
+      <form id="contacts-form" novalidate>
+        <label for="notes" style="margin-top:0">Ze schroniska: na co uważać</label>
+        <textarea id="notes" maxlength="2000" rows="5" placeholder="${esc(NOTES_PLACEHOLDER)}">${esc(p.notes || '')}</textarea>
+        <p class="small muted" style="margin:6px 0 0">Jedna rzecz w linii.</p>
+        ${contactFields(CONTACTS.map(c => c.kind), p)}
+        <button class="btn block" type="submit" style="margin-top:18px">Zapisz</button>
+        <a class="btn soft block" href="#/pomoc" style="margin-top:10px">Anuluj</a>
+      </form>
+    </div>
+  `, { tab: 'pomoc', title: 'Kontakty i notatki' });
+  document.getElementById('contacts-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const cur = getProfile();
+    setProfile({ ...cur, contacts: readContactFields(cur), notes: document.getElementById('notes').value.trim() });
+    toast('Zapisane');
+    location.hash = '#/pomoc';
+  });
+}
+
 // ---------- routing ----------
 
 async function route() {
@@ -618,13 +898,16 @@ async function route() {
     case 'pamiatka': return viewKeepsake();
     case 'wiecej': return viewMore();
     case 'zmien': return viewStart(true);
+    case 'regula': return viewRule();
+    case 'pomoc': return viewHelp();
+    case 'kontakty': return viewContacts();
     default: return viewDay(null);
   }
 }
 
 async function init() {
   try {
-    ({ cards: CARDS, always: ALWAYS } = await loadCards());
+    ({ cards: CARDS, always: ALWAYS, help: HELP, previews: PREVIEWS } = await loadCards());
     if (!CARDS.length) throw new Error('Plik z kartami jest pusty.');
   } catch (e) {
     main.innerHTML = `<div class="wrap" style="padding-top:40px"><h1>Nie udało się wczytać kart</h1><p>${esc(e.message)}</p><p>Sprawdź połączenie i odśwież stronę.</p></div>`;

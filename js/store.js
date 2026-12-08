@@ -100,9 +100,32 @@ export function validateImport(data) {
   return data;
 }
 
+export const CONTACT_KINDS = ['shelter', 'vet', 'emergency', 'behaviorist'];
+
+export function cleanContacts(c) {
+  const out = {};
+  for (const k of CONTACT_KINDS) {
+    const v = (c && typeof c === 'object' && c[k]) || {};
+    out[k] = {
+      name: typeof v.name === 'string' ? v.name.slice(0, 80) : '',
+      person: typeof v.person === 'string' ? v.person.slice(0, 80) : '',
+      phone: typeof v.phone === 'string' ? v.phone.slice(0, 30) : '',
+    };
+  }
+  return out;
+}
+
 export async function importData(data) {
   validateImport(data);
-  setProfile({ name: data.profile.name.slice(0, 40), adopted: data.profile.adopted, remindAt: data.profile.remindAt || '09:00', photo: data.profile.photo || null });
+  const p = data.profile;
+  setProfile({
+    name: p.name.slice(0, 40),
+    adopted: p.adopted,
+    remindAt: p.remindAt || '09:00',
+    photo: p.photo || null,
+    notes: typeof p.notes === 'string' ? p.notes.slice(0, 2000) : '',
+    contacts: cleanContacts(p.contacts),
+  });
   await clearFirsts();
   for (const f of data.firsts) {
     await saveFirst({

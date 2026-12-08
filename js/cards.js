@@ -26,13 +26,14 @@ export function parseCards(md) {
     const daysMatch = line.match(/^Dni:\s*(.+)$/);
     if (daysMatch) {
       const v = daysMatch[1].trim().toLowerCase();
-      if (v === 'zawsze') cur.days = 'always';
-      else {
-        const m = v.match(/^(\d+)\s*(?:[-–]\s*(\d+))?$/);
-        if (m) cur.days = [Number(m[1]), Number(m[2] || m[1])];
-      }
+      const m = v.match(/^(\d+)\s*(?:[-–]\s*(\d+))?$/);
+      if (m) cur.days = [Number(m[1]), Number(m[2] || m[1])];
+      else cur.days = v === 'zawsze' ? 'always' : v;
       continue;
     }
+
+    const stageMatch = line.match(/^Etap:\s*([123])\s*$/);
+    if (stageMatch) { cur.stage = Number(stageMatch[1]); continue; }
 
     const src = line.match(/^Źródło:\s*(.+)$/);
     if (src) { cur.sources.push(src[1].trim()); continue; }
@@ -60,7 +61,10 @@ export function parseCards(md) {
 
   const cards = blocks.filter(b => Array.isArray(b.days)).sort((a, b) => a.days[0] - b.days[0]);
   const always = blocks.find(b => b.days === 'always') || null;
-  return { cards, always };
+  const help = blocks.find(b => b.days === 'pomoc') || null;
+  const previews = {};
+  for (const b of blocks) if (b.stage) previews[b.stage] = b;
+  return { cards, always, help, previews };
 }
 
 function sectionKind(title) {
