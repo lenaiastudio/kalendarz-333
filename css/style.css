@@ -345,6 +345,57 @@ input[type="tel"]:focus-visible { border-color: var(--ink); outline: none; }
 .wdots i.m-hard { background: var(--m-hard); }
 .week > span { display: flex; flex-direction: column; }
 
+/* Splash: the pup lands, wags, blinks, and paw prints walk across */
+#splash {
+  position: fixed; inset: 0; z-index: 50; background: var(--sun);
+  display: grid; place-items: center; overflow: hidden;
+  transition: opacity .35s ease, transform .35s ease;
+}
+#splash.out { opacity: 0; transform: scale(1.04); pointer-events: none; }
+.sp-inner { display: flex; flex-direction: column; align-items: center; padding: 24px; }
+.sp-dog { width: min(52vw, 220px); height: auto; overflow: visible; }
+.sp-dog g, .sp-shadow, .sp-tongue { transform-box: fill-box; }
+.sp-title { font-size: clamp(28px, 8vw, 38px); font-weight: 800; letter-spacing: -.02em; margin-top: 14px; }
+.sp-sub { font-size: 17px; font-weight: 600; color: rgba(35, 48, 61, .7); margin-top: 2px; }
+.sp-paws { display: flex; gap: 14px; margin-top: 26px; height: 54px; align-items: flex-start; }
+.sp-paws .i { width: 26px; height: 26px; color: #fff; opacity: 0; }
+.sp-paws .i:nth-child(odd) { margin-top: 22px; transform: rotate(78deg); }
+.sp-paws .i:nth-child(even) { transform: rotate(102deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sp-body { animation: sp-land .7s cubic-bezier(.3, 1.4, .5, 1) both; transform-origin: 50% 100%; }
+  .sp-shadow { animation: sp-shadow .7s ease-out both; transform-origin: 50% 50%; }
+  .sp-tail { transform-origin: 0% 100%; animation: sp-wag .32s ease-in-out .6s infinite alternate; }
+  .sp-eyes { transform-origin: 50% 50%; animation: sp-blink 2.4s ease-in-out 1s infinite; }
+  .sp-head { transform-origin: 50% 90%; animation: sp-tilt 1.2s ease-in-out .7s both; }
+  .sp-tongue { transform-origin: 50% 0%; animation: sp-pant .5s ease-in-out .8s infinite alternate; }
+  .sp-title { animation: sp-up .5s ease-out .25s both; }
+  .sp-sub { animation: sp-up .5s ease-out .4s both; }
+  .sp-paws .i { animation: sp-step .9s ease-out both; }
+  .sp-paws .i:nth-child(1) { animation-delay: .55s; }
+  .sp-paws .i:nth-child(2) { animation-delay: .7s; }
+  .sp-paws .i:nth-child(3) { animation-delay: .85s; }
+  .sp-paws .i:nth-child(4) { animation-delay: 1s; }
+  .sp-paws .i:nth-child(5) { animation-delay: 1.15s; }
+  .sp-paws .i:nth-child(6) { animation-delay: 1.3s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-paws .i { opacity: .8; }
+}
+@keyframes sp-land {
+  0% { transform: translateY(-60px) scale(.9); opacity: 0; }
+  55% { transform: translateY(0) scale(1.06, .92); opacity: 1; }
+  75% { transform: translateY(-6px) scale(.98, 1.03); }
+  100% { transform: none; }
+}
+@keyframes sp-shadow { 0% { transform: scale(.4); opacity: 0; } 55% { transform: scale(1.1); opacity: .1; } 100% { transform: none; } }
+@keyframes sp-wag { from { transform: rotate(-14deg); } to { transform: rotate(18deg); } }
+@keyframes sp-blink { 0%, 90%, 100% { transform: none; } 95% { transform: scaleY(.1); } }
+@keyframes sp-tilt { 0%, 100% { transform: none; } 40%, 70% { transform: rotate(-9deg); } }
+@keyframes sp-pant { from { transform: none; } to { transform: scaleY(1.25); } }
+@keyframes sp-up { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sp-step { 0% { opacity: 0; scale: .3; } 40% { opacity: 1; scale: 1.15; } 100% { opacity: .9; scale: 1; } }
+
 /* Tabs */
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;

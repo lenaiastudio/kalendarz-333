@@ -1027,16 +1027,33 @@ async function route() {
   }
 }
 
+// Ekran powitalny: zostaje, aż aplikacja się wczyta, ale co najmniej chwilę, żeby animacja zdążyła się pokazać.
+function hideSplash() {
+  const splash = document.getElementById('splash');
+  if (!splash) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const min = reduce ? 400 : 1900;
+  const go = () => {
+    if (!splash.isConnected || splash.classList.contains('out')) return;
+    splash.classList.add('out');
+    setTimeout(() => splash.remove(), 400);
+  };
+  splash.addEventListener('click', go, { once: true });
+  setTimeout(go, Math.max(0, min - performance.now()));
+}
+
 async function init() {
   try {
     ({ cards: CARDS, always: ALWAYS, help: HELP, previews: PREVIEWS } = await loadCards());
     if (!CARDS.length) throw new Error('Plik z kartami jest pusty.');
   } catch (e) {
     main.innerHTML = `<div class="wrap" style="padding-top:40px"><h1>Nie udało się wczytać kart</h1><p>${esc(e.message)}</p><p>Sprawdź połączenie i odśwież stronę.</p></div>`;
+    hideSplash();
     return;
   }
   window.addEventListener('hashchange', route);
-  route();
+  await route();
+  hideSplash();
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
