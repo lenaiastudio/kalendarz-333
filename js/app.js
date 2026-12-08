@@ -1,10 +1,10 @@
 import { loadCards, cardForDay } from './cards.js';
 import {
   getProfile, setProfile, clearProfile, listFirsts, saveFirst, deleteFirst, clearFirsts,
-  exportData, importData, requestPersistence, cleanContacts,
+  exportData, importData, requestPersistence, cleanContacts, getDays, setDay,
 } from './store.js';
 import {
-  LAST_DAY, dayNumber, dateOfDay, stageOf, todayISO, formatDate, formatDateShort, pluralDni, parseISODate,
+  LAST_DAY, dayNumber, dateOfDay, stageOf, todayISO, toISODate, addDays, formatDate, formatDateShort, pluralDni, parseISODate,
 } from './dates.js';
 import { buildICS } from './ics.js';
 
@@ -297,6 +297,115 @@ function comingUp(p, day, before) {
     </section>`;
 }
 
+// ---------- jak minął dzień ----------
+
+const MOODS = [
+  { key: 'calm', label: 'Spokojny', msg: 'Dobry dzień. Zapamiętaj, co pomogło, i powtórz to jutro.' },
+  { key: 'mixed', label: 'Różnie', msg: 'Lepsze i gorsze chwile są normalne. Adaptacja nie idzie po prostej.' },
+  { key: 'hard', label: 'Trudny', msg: 'Trudny dzień nie przekreśla postępów. Jeśli trudne zachowania narastają albo coś cię niepokoi, zadzwoń do schroniska.' },
+];
+const moodOf = k => MOODS.find(m => m.key === k);
+
+function isoOfDay(p, day) {
+  return toISODate(dateOfDay(p.adopted, day));
+}
+
+// Pasek ostatnich dni: jeden kwadrat na dzień, kolor nastroju albo pusty.
+function moodStrip(p, endDay, count) {
+  const days = getDays();
+  const cells = [];
+  for (let d = endDay - count + 1; d <= endDay; d++) {
+    if (d < 1) { cells.push('<span class="mcell off"></span>'); continue; }
+    const e = days[isoOfDay(p, d)];
+    const m = e && moodOf(e.mood);
+    cells.push(`<span class="mcell ${e ? 'm-' + e.mood : ''}" title="Dzień ${d}${m ? ': ' + m.label : ''}"><b>${d}</b></span>`);
+  }
+  return `<div class="mstrip">${cells.join('')}</div>`;
+}
+
+function weekCompare(p, today) {
+  const days = getDays();
+  const count = (from, to) => {
+    const c = { calm: 0, mixed: 0, hard: 0, n: 0 };
+    for (let d = Math.max(1, from); d <= to; d++) {
+      const e = days[isoOfDay(p, d)];
+      if (e) { c[e.mood]++; c.n++; }
+    }
+    return c;
+  };
+  const now = count(today - 6, today);
+  const prev = count(today - 13, today - 7);
+  if (now.n < 3 || prev.n < 3) return '';
+  const shareNow = now.hard / now.n;
+  const sharePrev = prev.hard / prev.n;
+  if (shareNow < sharePrev) return 'Trudnych dni jest mniej niż tydzień wcześniej. To dobry znak.';
+  if (shareNow > sharePrev) return 'Ten tydzień był trudniejszy niż poprzedni. To się zdarza, na przykład po zmianach w domu. Jeśli trudnych dni przybywa, zadzwoń do schroniska.';
+  if (now.calm > prev.calm) return 'Spokojnych dni jest więcej niż tydzień wcześniej.';
+  return '';
+}
+
+function moodLegend() {
+  return `<div class="mlegend">${MOODS.map(m => `<span><i class="m-${m.key}"></i>${esc(m.label)}</span>`).join('')}<span><i></i>Nie zapisano</span></div>`;
+}
+
+// Podsumowanie na Drodze: dwa ostatnie tygodnie obok siebie i jedno zdanie porównania.
+function moodSummary(p, today) {
+  if (today < 1) return '';
+  const end = Math.min(today, LAST_DAY);
+  const any = Object.keys(getDays()).length > 0;
+  if (!any) {
+    return `<section class="panel"><h2>${icon('paw')}Jak mijają dni</h2>
+      <p style="margin:0">Pod kartą dnia zaznacz, jak minął dzień: spokojnie, różnie czy trudno. Tu zobaczysz, jak to się zmienia.</p></section>`;
+  }
+  const cmp = weekCompare(p, end);
+  return `
+    <section class="panel">
+      <h2>${icon('paw')}Jak mijają dni</h2>
+      ${end > 7 ? `<p class="small muted" style="margin:0 0 4px">Poprzedni tydzień</p>${moodStrip(p, end - 7, 7)}` : ''}
+      <p class="small muted" style="margin:10px 0 4px">Ostatnie 7 dni</p>
+      ${moodStrip(p, end, 7)}
+      ${moodLegend()}
+      ${cmp ? `<p style="margin:12px 0 0;font-weight:700">${esc(cmp)}</p>` : ''}
+    </section>`;
+}
+
+function checkinInner(p, day, isToday) {
+  const iso = isoOfDay(p, day);
+  const entry = getDays()[iso];
+  const m = entry && moodOf(entry.mood);
+  return `
+    <h2>${icon('paw')}${isToday ? 'Jak minął dzień?' : `Jak minął dzień ${day}?`}</h2>
+    <div class="moods" role="group" aria-label="Jak minął dzień">
+      ${MOODS.map(x => `<button type="button" class="mood m-${x.key}" data-mood="${x.key}" aria-pressed="${!!(entry && entry.mood === x.key)}">${esc(x.label)}</button>`).join('')}
+    </div>
+    ${m ? `
+      <p class="mood-msg">${esc(m.msg)}${m.key === 'hard' ? ` <a href="#/pomoc">Kontakty</a>` : ''}</p>
+      <label for="mood-note" class="small" style="margin-top:12px">Jedno zdanie, jeśli chcesz</label>
+      <input id="mood-note" type="text" maxlength="140" placeholder="Na przykład: wyszedł z kryjówki na kolację" value="${esc(entry.note || '')}">
+      ${isToday ? `<p class="small muted" style="margin:14px 0 6px">Ostatnie dni</p>${moodStrip(p, day, 7)}` : ''}
+    ` : `<p class="small muted" style="margin:10px 0 0">Jedno stuknięcie. Po kilku tygodniach zobaczysz na Drodze, jak zmieniają się dni.</p>`}`;
+}
+
+function bindCheckin(p, day, isToday) {
+  const box = document.getElementById('checkin');
+  if (!box) return;
+  const iso = isoOfDay(p, day);
+  box.addEventListener('click', e => {
+    const b = e.target.closest('[data-mood]');
+    if (!b) return;
+    const cur = getDays()[iso];
+    if (cur && cur.mood === b.dataset.mood) setDay(iso, null);
+    else setDay(iso, { mood: b.dataset.mood, note: cur ? cur.note : '' });
+    box.innerHTML = checkinInner(p, day, isToday);
+    box.querySelector(`[data-mood="${b.dataset.mood}"]`)?.focus();
+  });
+  box.addEventListener('change', e => {
+    if (e.target.id !== 'mood-note') return;
+    const cur = getDays()[iso];
+    if (cur) { setDay(iso, { mood: cur.mood, note: e.target.value.trim() }); toast('Zapisane'); }
+  });
+}
+
 // ---------- karta ----------
 
 function renderSections(card) {
@@ -481,6 +590,7 @@ function viewDay(requested) {
   const prev = card.days[0] - 1;
   const next = card.days[1] + 1;
   const showToday = !isToday && today >= 1;
+  const canCheck = today >= 1 && day <= today && !(isToday && today > LAST_DAY);
 
   setView(`
     ${band(`
@@ -505,6 +615,7 @@ function viewDay(requested) {
       ${card.lead.map(l => `<p class="lead">${rich(l)}</p>`).join('')}
       ${renderSections(card)}
       ${renderSources(card.sources)}
+      ${canCheck ? `<section class="panel checkin" id="checkin">${checkinInner(p, day, isToday)}</section>` : ''}
       ${p.notes ? `
         <section class="panel notes-panel">
           <h2>${icon('paw')}Ze schroniska: na co uważać</h2>
@@ -516,11 +627,14 @@ function viewDay(requested) {
       <a class="btn soft block" href="#/pomoc" style="margin-top:12px">${icon('phone', 'sm')}Kontakty i pomoc</a>
     </div>
   `, { tab: isToday ? 'dzis' : 'os', title: `${p.name}: ${single ? 'dzień ' + day : card.title}` });
+  if (canCheck) bindCheckin(p, day, isToday);
 }
 
 function viewTimeline() {
   const p = getProfile();
   const today = dayNumber(p.adopted);
+  const days = getDays();
+  const moodAt = d => { const e = days[isoOfDay(p, d)]; return e ? e.mood : ''; };
 
   const stageBlocks = STAGES.map(s => {
     const from = formatDate(dateOfDay(p.adopted, s.from));
@@ -530,14 +644,21 @@ function viewTimeline() {
       const steps = [];
       for (let d = s.from; d <= s.to; d++) {
         const cls = d === today ? 'now' : d < today ? 'past' : '';
-        steps.push(`<a class="step ${cls}" href="#/dzien/${d}" aria-label="Dzień ${d}${d === today ? ', dziś' : ''}" ${d === today ? 'aria-current="date"' : ''}>${icon('paw')}<b>${d}</b></a>`);
+        const mood = moodAt(d);
+        const ml = mood ? `, ${moodOf(mood).label.toLowerCase()}` : '';
+        steps.push(`<a class="step ${cls} ${mood ? 'm-' + mood : ''}" href="#/dzien/${d}" aria-label="Dzień ${d}${d === today ? ', dziś' : ''}${ml}" ${d === today ? 'aria-current="date"' : ''}>${icon('paw')}<b>${d}</b></a>`);
       }
       body = `<div class="trail">${steps.join('')}</div>`;
     } else {
       body = `<div class="weeks">${CARDS.filter(c => c.days[0] >= 22).map(c => {
         const now = today >= c.days[0] && today <= c.days[1];
         const cls = now ? 'now' : c.days[1] < today ? 'past' : '';
-        return `<a class="week ${cls}" href="#/dzien/${c.days[0]}" ${now ? 'aria-current="date"' : ''}>${icon('paw')}<span><b>${esc(c.title)}</b>${now ? ' · teraz' : ''}</span><small>dni ${c.days[0]}–${c.days[1]}</small></a>`;
+        const dots = [];
+        for (let d = c.days[0]; d <= c.days[1]; d++) {
+          const mood = moodAt(d);
+          dots.push(`<i class="${mood ? 'm-' + mood : d <= today ? 'gone' : ''}"></i>`);
+        }
+        return `<a class="week ${cls}" href="#/dzien/${c.days[0]}" ${now ? 'aria-current="date"' : ''}>${icon('paw')}<span><b>${esc(c.title)}</b>${now ? ' · teraz' : ''}<span class="wdots" aria-hidden="true">${dots.join('')}</span></span><small>dni ${c.days[0]}–${c.days[1]}</small></a>`;
       }).join('')}</div>`;
     }
     return `
@@ -555,7 +676,7 @@ function viewTimeline() {
       <div class="hero">
         ${avatar(p)}
         <div class="hero-text">
-          <div class="hero-name">Droga ${esc(p.name)}</div>
+          <div class="hero-name">${esc(p.name)}</div>
           <div class="hero-day">${esc(status)}</div>
           <div class="hero-sub">Każda łapka to jeden dzień. Stuknij, żeby zobaczyć kartę.</div>
         </div>
@@ -564,6 +685,7 @@ function viewTimeline() {
       ${ruleChip()}
     `)}
     <div class="wrap">
+      ${moodSummary(p, today)}
       ${stageBlocks}
     </div>
   `, { tab: 'os', title: 'Droga' });

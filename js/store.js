@@ -14,6 +14,36 @@ export function setProfile(p) {
 
 export function clearProfile() {
   localStorage.removeItem(PROFILE_KEY);
+  localStorage.removeItem(DAYS_KEY);
+}
+
+// "Jak minął dzień?": { "2026-12-08": { mood: "calm" | "mixed" | "hard", note: "..." } }
+const DAYS_KEY = 'k333.days';
+export const MOOD_KEYS = ['calm', 'mixed', 'hard'];
+
+export function getDays() {
+  try { return JSON.parse(localStorage.getItem(DAYS_KEY)) || {}; } catch { return {}; }
+}
+
+export function setDay(iso, entry) {
+  const all = getDays();
+  if (entry && MOOD_KEYS.includes(entry.mood)) {
+    all[iso] = { mood: entry.mood, note: String(entry.note || '').slice(0, 140) };
+  } else {
+    delete all[iso];
+  }
+  localStorage.setItem(DAYS_KEY, JSON.stringify(all));
+}
+
+function cleanDays(d) {
+  const out = {};
+  if (!d || typeof d !== 'object') return out;
+  for (const [k, v] of Object.entries(d)) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v && MOOD_KEYS.includes(v.mood)) {
+      out[k] = { mood: v.mood, note: typeof v.note === 'string' ? v.note.slice(0, 140) : '' };
+    }
+  }
+  return out;
 }
 
 let dbPromise = null;
@@ -75,6 +105,7 @@ export async function exportData() {
     version: 1,
     exported: new Date().toISOString(),
     profile: getProfile(),
+    days: getDays(),
     firsts: await listFirsts(),
   };
 }
@@ -126,6 +157,7 @@ export async function importData(data) {
     notes: typeof p.notes === 'string' ? p.notes.slice(0, 2000) : '',
     contacts: cleanContacts(p.contacts),
   });
+  localStorage.setItem(DAYS_KEY, JSON.stringify(cleanDays(data.days)));
   await clearFirsts();
   for (const f of data.firsts) {
     await saveFirst({
