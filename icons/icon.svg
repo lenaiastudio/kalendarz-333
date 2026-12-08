@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#c8643b"/>
+  <g fill="#fbf6ef">
+    <ellipse cx="256" cy="318" rx="86" ry="72"/>
+    <ellipse cx="160" cy="214" rx="36" ry="46" transform="rotate(-18 160 214)"/>
+    <ellipse cx="226" cy="168" rx="36" ry="48"/>
+    <ellipse cx="300" cy="168" rx="36" ry="48"/>
+    <ellipse cx="362" cy="214" rx="36" ry="46" transform="rotate(18 362 214)"/>
+  </g>
+  <text x="256" y="336" text-anchor="middle" font-family="system-ui, sans-serif" font-size="52" font-weight="800" fill="#c8643b">3·3·3</text>
+</svg>

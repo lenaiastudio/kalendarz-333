@@ -1,0 +1,113 @@
+// Wszystkie dane zostają na urządzeniu: profil w localStorage, pierwsze razy w IndexedDB.
+
+const PROFILE_KEY = 'k333.profile';
+const DB_NAME = 'kalendarz-333';
+const STORE = 'firsts';
+
+export function getProfile() {
+  try { return JSON.parse(localStorage.getItem(PROFILE_KEY)) || null; } catch { return null; }
+}
+
+export function setProfile(p) {
+  localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
+}
+
+export function clearProfile() {
+  localStorage.removeItem(PROFILE_KEY);
+}
+
+let dbPromise = null;
+function db() {
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore(STORE, { keyPath: 'id' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  return dbPromise;
+}
+
+function tx(mode, fn) {
+  return db().then(d => new Promise((resolve, reject) => {
+    const t = d.transaction(STORE, mode);
+    const s = t.objectStore(STORE);
+    const out = fn(s);
+    t.oncomplete = () => resolve(out && 'result' in out ? out.result : undefined);
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error);
+  }));
+}
+
+export async function listFirsts() {
+  const all = await tx('readonly', s => s.getAll());
+  return (all || []).sort((a, b) => (a.date + a.created).localeCompare(b.date + b.created));
+}
+
+export function saveFirst(f) {
+  return tx('readwrite', s => s.put(f));
+}
+
+export function deleteFirst(id) {
+  return tx('readwrite', s => s.delete(id));
+}
+
+export function clearFirsts() {
+  return tx('readwrite', s => s.clear());
+}
+
+export async function requestPersistence() {
+  try {
+    if (navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) {
+      await navigator.storage.persist();
+    }
+  } catch { /* przeglądarka może odmówić, dane i tak zostają */ }
+}
+
+// Eksport / import
+
+export async function exportData() {
+  return {
+    app: 'kalendarz-333',
+    version: 1,
+    exported: new Date().toISOString(),
+    profile: getProfile(),
+    firsts: await listFirsts(),
+  };
+}
+
+export function validateImport(data) {
+  if (!data || data.app !== 'kalendarz-333') throw new Error('To nie jest plik z Kalendarza 3-3-3.');
+  const p = data.profile;
+  if (!p || typeof p.name !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.adopted || '')) {
+    throw new Error('W pliku brakuje imienia psa albo daty adopcji.');
+  }
+  if (!Array.isArray(data.firsts)) throw new Error('W pliku brakuje listy pierwszych razów.');
+  for (const f of data.firsts) {
+    if (typeof f.id !== 'string' || typeof f.text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) {
+      throw new Error('Jeden z wpisów w pliku jest uszkodzony.');
+    }
+    if (f.photo != null && !(typeof f.photo === 'string' && f.photo.startsWith('data:image/'))) {
+      throw new Error('Jedno ze zdjęć w pliku jest uszkodzone.');
+    }
+  }
+  return data;
+}
+
+export async function importData(data) {
+  validateImport(data);
+  setProfile({ name: data.profile.name.slice(0, 40), adopted: data.profile.adopted, remindAt: data.profile.remindAt || '09:00' });
+  await clearFirsts();
+  for (const f of data.firsts) {
+    await saveFirst({
+      id: f.id,
+      date: f.date,
+      text: f.text.slice(0, 500),
+      photo: f.photo || null,
+      created: f.created || new Date().toISOString(),
+    });
+  }
+}
