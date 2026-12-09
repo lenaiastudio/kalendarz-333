@@ -15,8 +15,8 @@ const PL = () => makePlan(getProfile(), CARDS);
 const stagesFor = pl => STAGES.map((s, i) => ({ ...s, from: pl.starts[i], to: pl.ends[i] }));
 
 const DISCLAIMER =
-  'Reguła 3-3-3 to orientacyjna wskazówka, a nie harmonogram. Każdy pies ma swoje tempo. ' +
-  'Jeśli twój pies idzie wolniej albo szybciej, to też jest w porządku.';
+  'Reguła 3-3-3 daje orientację w czasie. Każdy pies ma swoje tempo. ' +
+  'Twój pies może iść wolniej albo szybciej niż kalendarz.';
 
 const STAGES = [
   { n: 1, from: 1, to: 3, name: '3 dni', short: 'Wyciszenie', desc: 'Wyciszenie. Wszystko jest nowe.' },
@@ -69,7 +69,7 @@ function ageFields(p) {
         <label>Lata<input id="age-y" type="number" inputmode="numeric" min="0" max="25" value="${y}"></label>
         <label>Miesiące<input id="age-m" type="number" inputmode="numeric" min="0" max="11" value="${m}"></label>
       </div>
-      <label class="check"><input id="age-approx" type="checkbox" ${a.approx === false ? '' : 'checked'}> To wiek w przybliżeniu</label>
+      <label class="check"><input id="age-approx" type="checkbox" ${a.approx === false ? '' : 'checked'}> Wiek w przybliżeniu</label>
     </fieldset>`;
 }
 
@@ -262,9 +262,9 @@ function ruleExplainer(noStages = false) {
         </div>`).join('')}
     </div>`}
     <ul class="truths">
-      <li>${icon('check', 'sm')}<span><b>To orientacyjna wskazówka, a nie harmonogram.</b> Schroniska używają jej, żeby pokazać, że oswajanie trwa.</span></li>
+      <li>${icon('check', 'sm')}<span><b>Reguła daje orientację.</b> Schroniska używają jej, żeby pokazać, że oswajanie trwa.</span></li>
       <li>${icon('paw', 'sm')}<span><b>Każdy pies ma swoje tempo.</b> Wiek, przeszłość i charakter mają znaczenie. Adaptacja trwa od tygodnia do kilku miesięcy.</span></li>
-      <li>${icon('heart', 'sm')}<span><b>Wolniej nie znaczy źle.</b> Jeśli coś cię niepokoi, zadzwoń do schroniska. Od tego jest.</span></li>
+      <li>${icon('heart', 'sm')}<span><b>Schronisko chętnie pomoże.</b> Jeśli coś cię niepokoi, zadzwoń.</span></li>
     </ul>
     <div class="sources">
       <p>Źródło: San Francisco SPCA, „The 3-3-3 Guideline” – <a href="https://www.sfspca.org/blog/3-3-3-guideline/" target="_blank" rel="noopener">https://www.sfspca.org/blog/3-3-3-guideline/</a></p>
@@ -371,9 +371,9 @@ function comingUp(p, day, before) {
 // ---------- jak minął dzień ----------
 
 const MOODS = [
-  { key: 'calm', label: 'Spokojny', msg: 'Dobry dzień. Zapamiętaj, co pomogło, i powtórz to jutro.' },
-  { key: 'mixed', label: 'Różnie', msg: 'Lepsze i gorsze chwile są normalne. Adaptacja nie idzie po prostej.' },
-  { key: 'hard', label: 'Trudny', msg: 'Trudny dzień nie przekreśla postępów. Jeśli trudne zachowania narastają albo coś cię niepokoi, zadzwoń do schroniska.' },
+  { key: 'calm', label: 'Spokojny', msg: 'Dobry dzień. Zapamiętaj, co pomogło, i powtórz jutro.' },
+  { key: 'mixed', label: 'Różnie', msg: 'Lepsze i gorsze chwile się przeplatają. Adaptacja idzie falami.' },
+  { key: 'hard', label: 'Trudny', msg: 'Po trudnym dniu postępy zostają. Jeśli trudne zachowania narastają albo coś cię niepokoi, zadzwoń do schroniska.' },
 ];
 const moodOf = k => MOODS.find(m => m.key === k);
 
@@ -409,8 +409,8 @@ function weekCompare(p, today) {
   if (now.n < 3 || prev.n < 3) return '';
   const shareNow = now.hard / now.n;
   const sharePrev = prev.hard / prev.n;
-  if (shareNow < sharePrev) return 'Trudnych dni jest mniej niż tydzień wcześniej. To dobry znak.';
-  if (shareNow > sharePrev) return 'Ten tydzień był trudniejszy niż poprzedni. To się zdarza, na przykład po zmianach w domu. Jeśli trudnych dni przybywa, zadzwoń do schroniska.';
+  if (shareNow < sharePrev) return 'Trudnych dni jest mniej niż tydzień wcześniej. Dobry znak.';
+  if (shareNow > sharePrev) return 'Ostatni tydzień był trudniejszy niż poprzedni. Zdarza się, na przykład po zmianach w domu. Jeśli trudnych dni przybywa, zadzwoń do schroniska.';
   if (now.calm > prev.calm) return 'Spokojnych dni jest więcej niż tydzień wcześniej.';
   return '';
 }
@@ -426,7 +426,7 @@ function moodSummary(p, today) {
   const any = Object.keys(getDays()).length > 0;
   if (!any) {
     return `<section class="panel"><h2>${icon('paw')}Jak mijają dni</h2>
-      <p style="margin:0">Pod kartą dnia zaznacz, jak minął dzień: spokojnie, różnie czy trudno. Tu zobaczysz, jak to się zmienia.</p></section>`;
+      <p style="margin:0">Pod kartą dnia zaznacz, jak minął dzień: spokojnie, różnie czy trudno. Na Drodze zobaczysz, jak zmieniają się kolejne tygodnie.</p></section>`;
   }
   const cmp = weekCompare(p, end);
   return `
@@ -536,7 +536,7 @@ function viewStart(editing = false, step = 1) {
         <input id="name" name="name" type="text" maxlength="40" autocomplete="off" required value="${esc(p?.name || '')}">
         <label for="adopted">Kiedy pies przyjechał (albo przyjedzie) do domu?</label>
         <input id="adopted" name="adopted" type="date" required value="${esc(p?.adopted || todayISO())}">
-        <p class="small muted" style="margin:8px 0 0">Ten dzień to dzień 1. Resztę aplikacja policzy sama.</p>
+        <p class="small muted" style="margin:8px 0 0">Dzień przyjazdu liczy się jako dzień 1. Resztę aplikacja policzy sama.</p>
         ${ageFields(p)}
         <label for="dog-photo">Zdjęcie psa <span class="muted" style="font-weight:600">(nie musisz)</span></label>
         <label class="photo-pick" style="margin:0">
@@ -599,7 +599,7 @@ function viewIntro() {
       <div class="stages3 compact">
         ${STAGES.map(s => `<div class="stage3 s${s.n}"><b>${esc(s.name)}</b><span>${esc(s.short)}</span></div>`).join('')}
       </div>
-      <p class="intro-line">${icon('paw', 'sm')}<span>To orientacyjna wskazówka. Każdy pies ma swoje tempo.</span></p>
+      <p class="intro-line">${icon('paw', 'sm')}<span>Kalendarz daje orientację. Każdy pies ma swoje tempo.</span></p>
       <details class="more">
         <summary>Dlaczego orientacyjna?</summary>
         ${ruleExplainer(true)}
@@ -617,7 +617,7 @@ function viewShelterStep() {
     ${band(`
       ${stepDots(3)}
       <h1>Schronisko</h1>
-      <p class="lead" style="margin:10px 0 0">Kontakt i to, co mówili przy adopcji. Będzie pod ręką, gdy pojawią się wątpliwości.</p>`)}
+      <p class="lead" style="margin:10px 0 0">Kontakt i notatki z adopcji. Przydadzą się, gdy pojawią się wątpliwości.</p>`)}
     <div class="wrap">
       <form id="shelter-form" novalidate>
         ${contactFields(['shelter'], p)}
@@ -753,7 +753,7 @@ function paceAsk(p, pl, today) {
         ${PACE_STEPS[s - 1].map(n => `<button class="btn soft" data-add="${n}">Tak, +${fmtLen(n)}</button>`).join('')}
       </div>
       <button class="linkbtn" data-add="0" style="margin-top:6px">Nie, idziemy dalej</button>
-      <p class="small muted" style="margin:10px 0 0">Wolniej nie znaczy źle. Zmienisz to też w Więcej → Tempo psa.</p>
+      <p class="small muted" style="margin:10px 0 0">Długość etapów zmienisz też w Więcej → Tempo psa.</p>
     </section>`;
 }
 
@@ -781,7 +781,7 @@ function viewPace() {
   const L = stageLens(p);
   setView(`
     ${band(`<h1>Tempo psa</h1>
-      <p class="lead" style="margin:10px 0 0">Reguła 3-3-3 to punkt wyjścia. Jeśli ${esc(p.name)} potrzebuje więcej czasu, wydłuż etap. Karty rozłożą się na dłużej.</p>`)}
+      <p class="lead" style="margin:10px 0 0">Reguła 3-3-3 wyznacza punkt wyjścia. Jeśli ${esc(p.name)} potrzebuje więcej czasu, wydłuż etap. Karty rozłożą się na dłużej.</p>`)}
     <div class="wrap">
       <form id="pace-form" novalidate>
         ${STAGES.map((s, i) => `
@@ -804,7 +804,7 @@ function viewPace() {
   const render = () => {
     L.forEach((v, i) => { document.getElementById(`len-${i}`).textContent = fmtLen(v); });
     const total = L[0] + L[1] + L[2];
-    document.getElementById('pace-total').textContent = `Razem ${pluralDni(total)}${total !== 90 ? ' (zamiast 90)' : ''}.`;
+    document.getElementById('pace-total').textContent = `Razem ${pluralDni(total)}${total !== 90 ? ' (reguła: 90)' : ''}.`;
   };
   render();
   document.getElementById('pace-form').addEventListener('click', e => {
@@ -884,7 +884,7 @@ function viewTimeline() {
         <div class="hero-text">
           <div class="hero-name">${esc(p.name)}${ageLabel(p) ? ` <span class="hero-age">${esc(ageLabel(p))}</span>` : ''}</div>
           <div class="hero-day">${esc(status)}</div>
-          <div class="hero-sub">Każda łapka to jeden dzień. Stuknij, żeby zobaczyć kartę.</div>
+          <div class="hero-sub">Każda łapka oznacza jeden dzień. Stuknij, żeby zobaczyć kartę.</div>
         </div>
       </div>
       ${meter(Math.max(0, today))}
@@ -938,7 +938,7 @@ async function viewFirsts() {
       </form>
       ${firsts.length ? `<h2 style="margin-top:26px">${pluralFirsts(firsts.length)}</h2>
         <div id="first-list" class="snaps">${firsts.slice().reverse().map(f => renderSnap(f, p, { withDelete: true })).join('')}</div>`
-        : `<div class="empty"><div style="width:120px;margin:0 auto">${DOG_SVG}</div><p>Jeszcze nic tu nie ma. Pierwsze wyjście z kryjówki też się liczy.</p></div>`}
+        : `<div class="empty"><div style="width:120px;margin:0 auto">${DOG_SVG}</div><p>Album jest pusty. Pierwsze wyjście z kryjówki też się liczy.</p></div>`}
     </div>
   `, { tab: 'pierwsze', title: 'Pierwsze razy' });
 
@@ -1017,7 +1017,7 @@ async function viewKeepsake() {
         <p class="muted">${formatDate(parseISODate(p.adopted))} – ${formatDate(end)}${firsts.length ? ' · ' + pluralFirsts(firsts.length) : ''}</p>
       </div>
       ${firsts.length ? `<div class="snaps">${firsts.map(f => renderSnap(f, p, { withDelete: false })).join('')}</div>`
-        : `<p class="empty">Tu pojawią się wasze pierwsze razy.</p>`}
+        : `<p class="empty">Wasze pierwsze razy pojawią się na tej stronie.</p>`}
       <div class="row no-print" style="margin-top:22px">
         <button class="btn" id="print" ${firsts.length ? '' : 'disabled'}>${icon('printer', 'sm')}Drukuj albo zapisz jako PDF</button>
       </div>
@@ -1075,7 +1075,7 @@ function viewMore() {
 
       <section class="panel">
         <h2>${icon('info')}O regule 3-3-3</h2>
-        <p>Jak działa reguła, skąd są karty i czego aplikacja nie robi.</p>
+        <p>Jak działa reguła i skąd pochodzą karty.</p>
         <a class="btn soft block" href="#/regula">Przeczytaj</a>
       </section>
     </div>
@@ -1110,7 +1110,7 @@ function viewMore() {
       location.hash = '#/dzis';
       route();
     } catch (e) {
-      alert(e instanceof SyntaxError ? 'Ten plik nie jest poprawną kopią.' : e.message);
+      alert(e instanceof SyntaxError ? 'Nie udało się odczytać pliku z kopią.' : e.message);
     }
   });
 
@@ -1132,9 +1132,9 @@ function viewRule() {
       ${ruleExplainer()}
       <section class="panel" style="margin-top:20px">
         <h2>${icon('book')}Skąd są karty</h2>
-        <p>Karty powstały na podstawie publicznych materiałów schronisk. Przy każdej karcie jest źródło. Źródła opisują etapy, a podział na dni to nasz podział, żeby co dzień była jedna krótka wiadomość.</p>
+        <p>Karty powstały na podstawie publicznych materiałów schronisk. Przy każdej karcie jest źródło. Źródła opisują etapy. Karty dzienne powstały z ich podziału, żeby co dzień przychodziła jedna krótka wiadomość.</p>
         <p>Wszystkie karty są w jednym pliku, który można dać do przeczytania osobie ze schroniska: <a href="karty.md" target="_blank" rel="noopener">karty.md</a>.</p>
-        <p style="margin:0">Karty mówią, co jest normalne. Nie są planem treningowym i nie zastąpią schroniska, behawiorysty ani weterynarza.</p>
+        <p style="margin:0">Karty mówią, co jest normalne. W sprawach zachowania i zdrowia odsyłają do schroniska, behawiorysty albo weterynarza.</p>
       </section>
     </div>
   `, { tab: null, title: 'Reguła 3-3-3' });
@@ -1159,7 +1159,7 @@ function viewHelp() {
   setView(`
     ${band(`
       <h1>Pomoc</h1>
-      <p class="lead" style="margin:10px 0 0">Masz wątpliwości? To normalne. Tu masz wszystko pod ręką.</p>
+      <p class="lead" style="margin:10px 0 0">Kontakty, notatki ze schroniska i sygnały, przy których warto zadzwonić.</p>
       ${ruleChip()}`)}
     <div class="wrap">
       <section class="panel">
@@ -1182,7 +1182,7 @@ function viewHelp() {
           ${HELP.lead.map(l => `<p>${rich(l)}</p>`).join('')}
           ${HELP.sections.map(s => `<ul class="plain">${s.items.map(i => `<li>${rich(i)}</li>`).join('')}</ul>`).join('')}
           ${callButton(cs.behaviorist, 'Zadzwoń do behawiorysty')}
-          <p class="small muted" style="margin:10px 0 0">Aplikacja nie poleca konkretnych osób. Najlepiej zna je schronisko.</p>
+          <p class="small muted" style="margin:10px 0 0">Konkretne osoby najlepiej poleci schronisko.</p>
           ${renderSources(HELP.sources)}
         </section>` : ''}
     </div>

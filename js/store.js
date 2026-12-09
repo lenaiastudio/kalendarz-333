@@ -111,7 +111,7 @@ export async function exportData() {
 }
 
 export function validateImport(data) {
-  if (!data || data.app !== 'kalendarz-333') throw new Error('To nie jest plik z Kalendarza 3-3-3.');
+  if (!data || data.app !== 'kalendarz-333') throw new Error('Plik pochodzi z innej aplikacji. Wybierz kopię z Kalendarza 3-3-3.');
   const p = data.profile;
   if (!p || typeof p.name !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.adopted || '')) {
     throw new Error('W pliku brakuje imienia psa albo daty adopcji.');

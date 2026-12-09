@@ -385,6 +385,24 @@ label.check input { width: 22px; height: 22px; accent-color: var(--ink); }
 .stepper .iconbtn { background: #fff; font-size: 24px; font-weight: 800; line-height: 1; }
 .stepper output { min-width: 92px; text-align: center; font-weight: 800; }
 
+/* Wyrównanie: nagłówki, pies i krótkie wstępy na środku; listy i formularze do lewej. */
+.band h1, .band > .wrap > .lead, .band .lead { text-align: center; }
+.band .stepdots { justify-content: center; }
+.welcome { text-align: center; }
+.welcome .dog { margin: 0 auto 4px; }
+.hero { flex-direction: column; text-align: center; gap: 10px; }
+.hero .avatar { width: 108px; height: 108px; }
+.wrap > .lead { text-align: center; padding: 0 6px; }
+.panel h2 { justify-content: center; text-align: center; }
+.checkin, .pace, .coming h2, .stages3 + .intro-line { text-align: center; }
+.checkin .mstrip { justify-content: center; }
+.pace .row { justify-content: center; }
+.intro-line { justify-content: center; }
+.mood-msg { text-align: center; }
+.stage-head { flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+.stage > p.small { text-align: center; }
+.cover .lead, .cover h1 { text-align: center; }
+
 /* Splash: the pup lands, wags, blinks, and paw prints walk across */
 #splash {
   position: fixed; inset: 0; z-index: 50; background: var(--sun);

@@ -1,6 +1,6 @@
 // Offline: wszystkie pliki aplikacji w pamięci podręcznej.
 // Przy każdej zmianie plików podbij VERSION, żeby telefony pobrały nową wersję.
-const VERSION = 'v7';
+const VERSION = 'v8';
 const CACHE = 'kalendarz-333-' + VERSION;
 
 const FILES = [
