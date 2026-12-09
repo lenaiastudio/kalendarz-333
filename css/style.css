@@ -372,6 +372,19 @@ fieldset.agefield legend { font-weight: 700; padding: 0; margin-bottom: 2px; }
 label.check { display: flex; align-items: center; gap: 10px; font-weight: 600; margin: 12px 0 0; min-height: 44px; }
 label.check input { width: 22px; height: 22px; accent-color: var(--ink); }
 
+/* Tempo psa */
+.panel.pace { background: #fff8dc; border-color: #f3dc8f; }
+.panel.pace .row { margin-top: 10px; }
+.panel.pace .linkbtn { color: var(--ink); text-decoration: underline; }
+.longer { font-size: 13px; font-weight: 700; background: var(--ink); color: #fff; border-radius: 999px; padding: 2px 8px; vertical-align: middle; }
+.pace-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 18px; margin-bottom: 10px; }
+.pace-row.s1 { background: #fff4c9; } .pace-row.s2 { background: #e3f3e7; } .pace-row.s3 { background: #e2f0fa; }
+.pace-row b { display: block; font-size: 18px; }
+.pace-row small { color: var(--ink); opacity: .7; font-weight: 600; }
+.stepper { display: flex; align-items: center; gap: 6px; }
+.stepper .iconbtn { background: #fff; font-size: 24px; font-weight: 800; line-height: 1; }
+.stepper output { min-width: 92px; text-align: center; font-weight: 800; }
+
 /* Splash: the pup lands, wags, blinks, and paw prints walk across */
 #splash {
   position: fixed; inset: 0; z-index: 50; background: var(--sun);

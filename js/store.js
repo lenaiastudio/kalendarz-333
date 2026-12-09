@@ -167,6 +167,8 @@ export async function importData(data) {
     notes: typeof p.notes === 'string' ? p.notes.slice(0, 2000) : '',
     contacts: cleanContacts(p.contacts),
     age: cleanAge(p.age),
+    stageLens: Array.isArray(p.stageLens) && p.stageLens.length === 3 && p.stageLens.every(Number.isInteger) ? p.stageLens : undefined,
+    paceAsked: p.paceAsked && typeof p.paceAsked === 'object' ? p.paceAsked : undefined,
   });
   localStorage.setItem(DAYS_KEY, JSON.stringify(cleanDays(data.days)));
   await clearFirsts();

@@ -1,8 +1,8 @@
 // Plik .ics z codziennym przypomnieniem do dnia 90.
 // Osobne wydarzenie na każdy dzień, żeby w kalendarzu było widać numer dnia.
 
-import { LAST_DAY, dateOfDay, dayNumber, todayISO, toISODate } from './dates.js';
-import { cardForDay } from './cards.js';
+import { LAST_DAY as LAST, dateOfDay, dayNumber, todayISO, toISODate } from './dates.js';
+import { cardForDay as cardFor } from './cards.js';
 
 function esc(s) {
   return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
@@ -35,7 +35,9 @@ function local(date, hhmm) {
   return toISODate(date).replace(/-/g, '') + 'T' + h.padStart(2, '0') + m.padStart(2, '0') + '00';
 }
 
-export function buildICS({ profile, cards, appUrl }) {
+export function buildICS({ profile, cards, appUrl, plan }) {
+  const LAST_DAY = plan ? plan.last : LAST;
+  const cardForDay = plan ? (_c, d) => plan.card(d) : cardFor;
   const remindAt = profile.remindAt || '09:00';
   const first = Math.max(1, dayNumber(profile.adopted, todayISO()));
   const now = stamp(new Date());

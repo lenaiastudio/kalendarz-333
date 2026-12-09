@@ -1,6 +1,6 @@
 // Offline: wszystkie pliki aplikacji w pamięci podręcznej.
 // Przy każdej zmianie plików podbij VERSION, żeby telefony pobrały nową wersję.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = 'kalendarz-333-' + VERSION;
 
 const FILES = [
@@ -14,6 +14,7 @@ const FILES = [
   'js/store.js',
   'js/dates.js',
   'js/ics.js',
+  'js/plan.js',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',

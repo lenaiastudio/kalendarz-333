@@ -7,6 +7,12 @@ import {
   LAST_DAY, dayNumber, dateOfDay, stageOf, todayISO, toISODate, addDays, formatDate, formatDateShort, pluralDni, parseISODate,
 } from './dates.js';
 import { buildICS } from './ics.js';
+import { makePlan, lengths as stageLens, BASE as BASE_LENS, MAX as MAX_LENS } from './plan.js';
+
+// Plan dni dla bieżącego psa (etapy mogą być wydłużone).
+const PL = () => makePlan(getProfile(), CARDS);
+// Etapy z datami dopasowanymi do psa.
+const stagesFor = pl => STAGES.map((s, i) => ({ ...s, from: pl.starts[i], to: pl.ends[i] }));
 
 const DISCLAIMER =
   'Reguła 3-3-3 to orientacyjna wskazówka, a nie harmonogram. Każdy pies ma swoje tempo. ' +
@@ -334,15 +340,16 @@ function comingUp(p, day, before) {
     const pv = PREVIEWS[1];
     if (pv) items.push({ when: `Za ${pluralDni(before)}`, title: 'Przyjazd i pierwsze 3 dni', text: pv.lead.join(' ') });
   } else {
-    const card = cardForDay(CARDS, day);
-    const next = card.days[1] + 1;
-    if (next <= LAST_DAY) {
-      const nc = cardForDay(CARDS, next);
-      items.push({ when: next === day + 1 ? 'Jutro' : `Od dnia ${next}`, title: nc.title, text: nc.lead[0] || '' });
+    const pl = PL();
+    const next = pl.span(day)[1] + 1;
+    if (next <= pl.last) {
+      const nc = pl.card(next);
+      const ntitle = nc.days[0] === nc.days[1] ? `Dzień ${next}` : nc.title;
+      items.push({ when: next === day + 1 ? 'Jutro' : `Od dnia ${next}`, title: ntitle, text: nc.lead[0] || '' });
     }
-    const s = stageOf(day);
+    const s = pl.stageOf(day);
     if (s < 3) {
-      const ns = STAGES[s];
+      const ns = stagesFor(pl)[s];
       const left = ns.from - day;
       const pv = PREVIEWS[ns.n];
       if (left <= 3 && pv) items.push({ when: left === 1 ? 'Jutro' : `Za ${pluralDni(left)}`, title: `Nowy etap: ${ns.name}`, text: pv.lead.join(' ') });
@@ -415,7 +422,7 @@ function moodLegend() {
 // Podsumowanie na Drodze: dwa ostatnie tygodnie obok siebie i jedno zdanie porównania.
 function moodSummary(p, today) {
   if (today < 1) return '';
-  const end = Math.min(today, LAST_DAY);
+  const end = Math.min(today, PL().last);
   const any = Object.keys(getDays()).length > 0;
   if (!any) {
     return `<section class="panel"><h2>${icon('paw')}Jak mijają dni</h2>
@@ -499,13 +506,14 @@ function renderAlways() {
 }
 
 function meter(day) {
+  const st = stagesFor(PL());
   return `
     <div class="meter" aria-hidden="true">
-      <div class="meter-bar">${STAGES.map(s => {
+      <div class="meter-bar">${st.map(s => {
         const f = day < s.from ? 0 : day >= s.to ? 1 : (day - s.from + 1) / (s.to - s.from + 1);
         return `<span style="flex:1"><i style="width:${(f * 100).toFixed(1)}%"></i></span>`;
       }).join('')}</div>
-      <div class="meter-labels">${STAGES.map(s =>
+      <div class="meter-labels">${st.map(s =>
         `<span style="flex:1" class="${day >= s.from ? 'on' : 'off'}">${esc(s.name)}</span>`).join('')}</div>
     </div>`;
 }
@@ -641,33 +649,39 @@ function viewDay(requested) {
     day = 1;
     bigLine = `Za ${pluralDni(1 - today)}`;
     subLine = `Przyjazd ${formatDateShort(parseISODate(p.adopted))}. Poniżej karta pierwszego dnia.`;
-  } else if (isToday && today > LAST_DAY) {
+  }
+  const pl = PL();
+  const LAST_DAY = pl.last;
+  if (isToday && today > LAST_DAY) {
     day = LAST_DAY;
-    bigLine = '90 dni za wami';
+    bigLine = `${LAST_DAY} dni za wami`;
     subLine = 'Macie już wspólną historię.';
     extra = `<a class="btn block" href="#/pamiatka" style="margin-bottom:18px">${icon('book', 'sm')}Zobacz pamiątkę</a>`;
   }
 
   day = Math.max(1, Math.min(LAST_DAY, day));
-  const card = cardForDay(CARDS, day);
+  const card = pl.card(day);
+  const [spanA, spanB] = pl.span(day);
+  // Karta jednodniowa (dni 1–21 reguły) zawsze pokazuje dzień psa, także po wydłużeniu.
   const single = card.days[0] === card.days[1];
   if (!bigLine) {
     bigLine = single ? `Dzień ${day}` : esc(card.title);
     subLine = single
       ? `${formatDateShort(dateOfDay(p.adopted, day))} · z ${LAST_DAY}`
-      : `Dni ${card.days[0]}–${card.days[1]} z ${LAST_DAY}`;
+      : `Dni ${spanA}–${spanB} z ${LAST_DAY}`;
   }
 
-  const prev = card.days[0] - 1;
-  const next = card.days[1] + 1;
+  const prev = single ? day - 1 : spanA - 1;
+  const next = single ? day + 1 : spanB + 1;
   const showToday = !isToday && today >= 1;
   const canCheck = today >= 1 && day <= today && !(isToday && today > LAST_DAY);
+  const ask = isToday ? paceAsk(p, pl, today) : '';
 
   setView(`
     ${band(`
       <div class="topline">
         <a class="iconbtn" href="#/dzien/${Math.max(prev, 1)}" aria-label="Poprzednia karta" ${prev < 1 ? 'aria-disabled="true"' : ''}>${icon('left')}</a>
-        ${showToday ? `<a class="btn sun" style="min-height:44px;padding:8px 16px;background:#fff" href="#/dzis">Wróć do dziś</a>` : `<span class="brand">${icon('paw', 'sm')}${esc(STAGES[stageOf(day) - 1].name)}</span>`}
+        ${showToday ? `<a class="btn sun" style="min-height:44px;padding:8px 16px;background:#fff" href="#/dzis">Wróć do dziś</a>` : `<span class="brand">${icon('paw', 'sm')}${esc(STAGES[pl.stageOf(day) - 1].name)}</span>`}
         <a class="iconbtn" href="#/dzien/${Math.min(next, LAST_DAY)}" aria-label="Następna karta" ${next > LAST_DAY ? 'aria-disabled="true"' : ''}>${icon('right')}</a>
       </div>
       <div class="hero">
@@ -687,6 +701,7 @@ function viewDay(requested) {
       ${renderSections(card)}
       ${renderSources(card.sources)}
       ${canCheck ? `<section class="panel checkin" id="checkin">${checkinInner(p, day, isToday)}</section>` : ''}
+      ${ask}
       ${p.notes ? `
         <section class="panel notes-panel">
           <h2>${icon('paw')}Ze schroniska: na co uważać</h2>
@@ -699,6 +714,120 @@ function viewDay(requested) {
     </div>
   `, { tab: isToday ? 'dzis' : 'os', title: `${p.name}: ${single ? 'dzień ' + day : card.title}` });
   if (canCheck) bindCheckin(p, day, isToday);
+  if (ask) bindPaceAsk();
+}
+
+// ---------- tempo psa: wydłużanie etapów ----------
+
+const PACE_STEPS = [[2, 4], [7, 14], [14, 28]];
+const PACE_Q = [
+  name => `Czy ${name} potrzebuje dłuższego wyciszenia?`,
+  name => `Czy ${name} potrzebuje więcej czasu na rytm domu?`,
+  name => `Czy ${name} potrzebuje więcej czasu na zaufanie?`,
+];
+const PACE_WHY = [
+  'Jeśli pies wciąż dużo śpi, chowa się albo mało je, możesz wydłużyć ten etap. Karty pójdą wolniej, razem z nim.',
+  'Jeśli pies wciąż się płoszy albo nie złapał rytmu dnia, możesz dać mu więcej czasu. Karty pójdą wolniej.',
+  'Zaufanie u niektórych psów buduje się dłużej niż 3 miesiące. Możesz przedłużyć kalendarz.',
+];
+
+function fmtLen(d) {
+  return d % 7 === 0 && d >= 7 ? (d === 7 ? '1 tydzień' : `${d / 7} ${d / 7 <= 4 ? 'tygodnie' : 'tygodni'}`) : pluralDni(d);
+}
+
+// Pytanie pojawia się w ostatnich dniach etapu, raz na etap (aż do odpowiedzi).
+function paceAsk(p, pl, today) {
+  if (today < 1 || today > pl.last) return '';
+  const s = pl.stageOf(today);
+  const left = pl.ends[s - 1] - today;
+  const window = s === 1 ? 1 : s === 2 ? 3 : 7;
+  if (left > window) return '';
+  const answered = (p.paceAsked || {})[s];
+  if (answered && answered >= pl.ends[s - 1]) return '';
+  const name = esc(p.name);
+  return `
+    <section class="panel pace" id="pace" data-stage="${s}">
+      <h2>${icon('pause')}${PACE_Q[s - 1](name)}</h2>
+      <p>${esc(PACE_WHY[s - 1])} ${left === 0 ? 'Etap kończy się dziś.' : `Etap kończy się za ${pluralDni(left)}.`}</p>
+      <div class="row">
+        ${PACE_STEPS[s - 1].map(n => `<button class="btn soft" data-add="${n}">Tak, +${fmtLen(n)}</button>`).join('')}
+      </div>
+      <button class="linkbtn" data-add="0" style="margin-top:6px">Nie, idziemy dalej</button>
+      <p class="small muted" style="margin:10px 0 0">Wolniej nie znaczy źle. Zmienisz to też w Więcej → Tempo psa.</p>
+    </section>`;
+}
+
+function bindPaceAsk() {
+  const box = document.getElementById('pace');
+  box.addEventListener('click', e => {
+    const b = e.target.closest('[data-add]');
+    if (!b) return;
+    const s = Number(box.dataset.stage);
+    const add = Number(b.dataset.add);
+    const p = getProfile();
+    const L = stageLens(p);
+    L[s - 1] = Math.min(MAX_LENS[s - 1], L[s - 1] + add);
+    const pl = makePlan({ ...p, stageLens: L }, CARDS);
+    // „Nie” zamyka pytanie dla tego etapu. Po wydłużeniu zapytamy znowu pod koniec.
+    const paceAsked = add ? (p.paceAsked || {}) : { ...(p.paceAsked || {}), [s]: pl.ends[s - 1] };
+    setProfile({ ...p, stageLens: L, paceAsked });
+    toast(add ? `Etap dłuższy o ${fmtLen(add)}` : 'Idziemy dalej');
+    viewDay();
+  });
+}
+
+function viewPace() {
+  const p = getProfile();
+  const L = stageLens(p);
+  setView(`
+    ${band(`<h1>Tempo psa</h1>
+      <p class="lead" style="margin:10px 0 0">Reguła 3-3-3 to punkt wyjścia. Jeśli ${esc(p.name)} potrzebuje więcej czasu, wydłuż etap. Karty rozłożą się na dłużej.</p>`)}
+    <div class="wrap">
+      <form id="pace-form" novalidate>
+        ${STAGES.map((s, i) => `
+          <div class="pace-row s${s.n}">
+            <div><b>${esc(s.short)}</b><small>zwykle ${fmtLen(BASE_LENS[i])}</small></div>
+            <div class="stepper">
+              <button type="button" class="iconbtn" data-i="${i}" data-d="-1" aria-label="Krócej: ${esc(s.short)}">−</button>
+              <output id="len-${i}" aria-live="polite">${fmtLen(L[i])}</output>
+              <button type="button" class="iconbtn" data-i="${i}" data-d="1" aria-label="Dłużej: ${esc(s.short)}">+</button>
+            </div>
+          </div>`).join('')}
+        <p id="pace-total" class="small muted"></p>
+        <button class="btn block" type="submit">Zapisz</button>
+        <button class="btn soft block" type="button" id="pace-reset" style="margin-top:10px">Wróć do 3-3-3</button>
+      </form>
+    </div>
+  `, { tab: 'wiecej', title: 'Tempo psa' });
+
+  const stepOf = i => (i === 0 ? 1 : 7);
+  const render = () => {
+    L.forEach((v, i) => { document.getElementById(`len-${i}`).textContent = fmtLen(v); });
+    const total = L[0] + L[1] + L[2];
+    document.getElementById('pace-total').textContent = `Razem ${pluralDni(total)}${total !== 90 ? ' (zamiast 90)' : ''}.`;
+  };
+  render();
+  document.getElementById('pace-form').addEventListener('click', e => {
+    const b = e.target.closest('[data-d]');
+    if (!b) return;
+    const i = Number(b.dataset.i);
+    const base = BASE_LENS[i];
+    // Wyciszenie co 1 dzień, dalsze etapy co tydzień ponad bazę.
+    let v = L[i] + Number(b.dataset.d) * stepOf(i);
+    if (i > 0 && v > base && (v - base) % 7) v = base + Math.round((v - base) / 7) * 7;
+    L[i] = Math.min(MAX_LENS[i], Math.max(base, v));
+    render();
+  });
+  document.getElementById('pace-reset').addEventListener('click', () => {
+    BASE_LENS.forEach((v, i) => { L[i] = v; });
+    render();
+  });
+  document.getElementById('pace-form').addEventListener('submit', e => {
+    e.preventDefault();
+    setProfile({ ...getProfile(), stageLens: L.slice() });
+    toast('Zapisane');
+    location.hash = '#/dzis';
+  });
 }
 
 function viewTimeline() {
@@ -707,7 +836,9 @@ function viewTimeline() {
   const days = getDays();
   const moodAt = d => { const e = days[isoOfDay(p, d)]; return e ? e.mood : ''; };
 
-  const stageBlocks = STAGES.map(s => {
+  const pl = PL();
+  const LAST_DAY = pl.last;
+  const stageBlocks = stagesFor(pl).map(s => {
     const from = formatDate(dateOfDay(p.adopted, s.from));
     const to = formatDate(dateOfDay(p.adopted, s.to));
     let body;
@@ -721,20 +852,24 @@ function viewTimeline() {
       }
       body = `<div class="trail">${steps.join('')}</div>`;
     } else {
-      body = `<div class="weeks">${CARDS.filter(c => c.days[0] >= 22).map(c => {
-        const now = today >= c.days[0] && today <= c.days[1];
-        const cls = now ? 'now' : c.days[1] < today ? 'past' : '';
+      // Odcinki etapu 3 według kart (po wydłużeniu dłuższe niż tydzień).
+      const spans = [];
+      for (let d = s.from; d <= s.to; d = pl.span(d)[1] + 1) spans.push(pl.span(d));
+      body = `<div class="weeks">${spans.map(([a, b]) => {
+        const c = pl.card(a);
+        const now = today >= a && today <= b;
+        const cls = now ? 'now' : b < today ? 'past' : '';
         const dots = [];
-        for (let d = c.days[0]; d <= c.days[1]; d++) {
+        for (let d = a; d <= b; d++) {
           const mood = moodAt(d);
           dots.push(`<i class="${mood ? 'm-' + mood : d <= today ? 'gone' : ''}"></i>`);
         }
-        return `<a class="week ${cls}" href="#/dzien/${c.days[0]}" ${now ? 'aria-current="date"' : ''}>${icon('paw')}<span><b>${esc(c.title)}</b>${now ? ' · teraz' : ''}<span class="wdots" aria-hidden="true">${dots.join('')}</span></span><small>dni ${c.days[0]}–${c.days[1]}</small></a>`;
+        return `<a class="week ${cls}" href="#/dzien/${a}" ${now ? 'aria-current="date"' : ''}>${icon('paw')}<span><b>${esc(pl.adjusted ? `Dni ${a}–${b}` : c.title)}</b>${now ? ' · teraz' : ''}<span class="wdots" aria-hidden="true">${dots.join('')}</span></span><small>${pl.adjusted ? esc(c.title) : `dni ${a}–${b}`}</small></a>`;
       }).join('')}</div>`;
     }
     return `
       <section class="stage s${s.n}">
-        <div class="stage-head"><h2>${esc(s.name)}</h2><span class="stage-dates">dni ${s.from}–${s.to}</span></div>
+        <div class="stage-head"><h2>${esc(s.name)}${pl.L[s.n - 1] !== BASE_LENS[s.n - 1] ? ' <small class="longer">dłużej</small>' : ''}</h2><span class="stage-dates">dni ${s.from}–${s.to}</span></div>
         <p class="small muted" style="margin:0">${esc(s.desc)} Od ${from} do ${to}.</p>
         ${body}
       </section>`;
@@ -864,6 +999,7 @@ async function viewKeepsake() {
   const p = getProfile();
   const today = dayNumber(p.adopted);
   const firsts = await listFirsts();
+  const LAST_DAY = PL().last;
   const ready = today >= LAST_DAY;
   const end = dateOfDay(p.adopted, LAST_DAY);
 
@@ -877,7 +1013,7 @@ async function viewKeepsake() {
       <div class="cover">
         ${avatar(p)}
         <h1>${esc(p.name)}</h1>
-        <p class="lead" style="margin:6px 0 0">Nasze pierwsze 90 dni</p>
+        <p class="lead" style="margin:6px 0 0">Nasze pierwsze ${LAST_DAY} dni</p>
         <p class="muted">${formatDate(parseISODate(p.adopted))} – ${formatDate(end)}${firsts.length ? ' · ' + pluralFirsts(firsts.length) : ''}</p>
       </div>
       ${firsts.length ? `<div class="snaps">${firsts.map(f => renderSnap(f, p, { withDelete: false })).join('')}</div>`
@@ -894,9 +1030,17 @@ async function viewKeepsake() {
 
 function viewMore() {
   const p = getProfile();
+  const pl = PL();
+  const LAST_DAY = pl.last;
   setView(`
     ${band(`<h1>Więcej</h1>`)}
     <div class="wrap">
+      <section class="panel">
+        <h2>${icon('pause')}Tempo psa</h2>
+        <p>${pl.adjusted ? `Etapy są wydłużone. Kalendarz trwa ${pluralDni(LAST_DAY)}.` : `Jeśli ${esc(p.name)} potrzebuje więcej czasu, wydłuż wyciszenie albo kolejne etapy.`}</p>
+        <a class="btn soft block" href="#/tempo">Zmień tempo</a>
+      </section>
+
       <section class="panel">
         <h2>${icon('book')}Pamiątka po 90 dniach</h2>
         <p>Strona do wydruku z waszymi pierwszymi razami i zdjęciem psa.</p>
@@ -943,8 +1087,8 @@ function viewMore() {
   document.getElementById('ics').addEventListener('click', () => {
     const prof = { ...getProfile(), remindAt: remind.value || '09:00' };
     setProfile(prof);
-    if (dayNumber(prof.adopted) > LAST_DAY) { toast('90 dni już minęło. Nie ma czego przypominać.'); return; }
-    download(`przypomnienia-${slug(prof.name)}.ics`, buildICS({ profile: prof, cards: CARDS, appUrl: appUrl() }), 'text/calendar;charset=utf-8');
+    if (dayNumber(prof.adopted) > LAST_DAY) { toast(`${LAST_DAY} dni już minęło. Nie ma czego przypominać.`); return; }
+    download(`przypomnienia-${slug(prof.name)}.ics`, buildICS({ profile: prof, cards: CARDS, appUrl: appUrl(), plan: makePlan(prof, CARDS) }), 'text/calendar;charset=utf-8');
   });
 
   document.getElementById('export').addEventListener('click', async () => {
@@ -1083,8 +1227,11 @@ async function route() {
   switch (name) {
     case 'dzien': {
       const n = parseInt(arg, 10);
-      if (Number.isFinite(n)) return viewDay(Math.max(1, Math.min(LAST_DAY, n)));
+      if (Number.isFinite(n)) return viewDay(Math.max(1, Math.min(PL().last, n)));
       return viewDay(null);
+    }
+    case 'tempo': {
+      return viewPace();
     }
     case 'os': return viewTimeline();
     case 'pierwsze': return viewFirsts();
