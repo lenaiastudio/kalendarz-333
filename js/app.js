@@ -232,9 +232,9 @@ async function resizePhoto(file, max = 1280, square = false) {
   }
 }
 
-function setView(html, { tab = null, title = 'Kalendarz 3-3-3' } = {}) {
+function setView(html, { tab = null, title = 'Paw by Paw' } = {}) {
   main.innerHTML = html;
-  document.title = title === 'Kalendarz 3-3-3' ? title : `${title} · Kalendarz 3-3-3`;
+  document.title = title === 'Paw by Paw' ? title : `${title} · Paw by Paw`;
   tabs.hidden = !getProfile();
   for (const a of tabs.querySelectorAll('a')) {
     if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
@@ -550,7 +550,7 @@ function viewStart(editing = false, step = 1) {
       </form>
       <p class="small muted" style="margin-top:16px">Wszystko zostaje na tym telefonie. Bez kont, bez logowania, bez wysyłania danych.</p>
     </div>
-  `, { tab: editing ? 'wiecej' : null, title: editing ? 'Zmień dane' : 'Kalendarz 3-3-3' });
+  `, { tab: editing ? 'wiecej' : null, title: editing ? 'Zmień dane' : 'Paw by Paw' });
 
   const err = document.getElementById('start-error');
   document.getElementById('dog-photo').addEventListener('change', async e => {
@@ -606,7 +606,7 @@ function viewIntro() {
       </details>
       <button class="btn block" id="intro-next" style="margin-top:18px">Zaczynamy</button>
     </div>
-  `, { title: 'Kalendarz 3-3-3' });
+  `, { title: 'Paw by Paw' });
   document.getElementById('intro-next').addEventListener('click', () => viewStart(false, 2));
 }
 
@@ -1093,7 +1093,7 @@ function viewMore() {
 
   document.getElementById('export').addEventListener('click', async () => {
     const data = await exportData();
-    download(`kalendarz-333-${slug(p.name)}-${todayISO()}.json`, JSON.stringify(data, null, 2), 'application/json');
+    download(`paw-by-paw-${slug(p.name)}-${todayISO()}.json`, JSON.stringify(data, null, 2), 'application/json');
   });
 
   const importInput = document.getElementById('import');

@@ -1,4 +1,4 @@
-# Kalendarz 3-3-3
+# Paw by Paw
 
 Przewodnik na pierwsze 3 dni, 3 tygodnie i 3 miesiące po adopcji psa ze schroniska.
 PWA bez serwera, kont i analityki. Dane zostają w przeglądarce na telefonie.

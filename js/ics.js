@@ -46,10 +46,10 @@ export function buildICS({ profile, cards, appUrl, plan }) {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Kalendarz 3-3-3//PL',
+    'PRODID:-//Paw by Paw//PL',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'X-WR-CALNAME:' + esc('Kalendarz 3-3-3: ' + profile.name),
+    'X-WR-CALNAME:' + esc('Paw by Paw: ' + profile.name),
   ];
 
   for (let day = first; day <= LAST_DAY; day++) {

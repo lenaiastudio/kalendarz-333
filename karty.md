@@ -1,4 +1,4 @@
-# Karty Kalendarza 3-3-3
+# Karty aplikacji Paw by Paw
 
 Cała treść kart, które aplikacja pokazuje opiekunowi.
 Plik można przeczytać i poprawić bez znajomości programowania.

@@ -20,7 +20,7 @@ try { $l.Start() } catch {
 }
 
 $url = "http://localhost:$Port/"
-Write-Host "Kalendarz 3-3-3 dziala pod adresem $url"
+Write-Host "Paw by Paw dziala pod adresem $url"
 Write-Host "Zamknij to okno, zeby zatrzymac."
 if (-not $NoBrowser) { Start-Process $url }
 
