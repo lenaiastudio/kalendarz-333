@@ -13,10 +13,74 @@ const DISCLAIMER =
   'Jeśli twój pies idzie wolniej albo szybciej, to też jest w porządku.';
 
 const STAGES = [
-  { n: 1, from: 1, to: 3, name: '3 dni', desc: 'Wyciszenie. Wszystko jest nowe.' },
-  { n: 2, from: 4, to: 21, name: '3 tygodnie', desc: 'Nauka rytmu domu. Pies pokazuje charakter.' },
-  { n: 3, from: 22, to: 90, name: '3 miesiące', desc: 'Budowanie zaufania i więzi.' },
+  { n: 1, from: 1, to: 3, name: '3 dni', short: 'Wyciszenie', desc: 'Wyciszenie. Wszystko jest nowe.' },
+  { n: 2, from: 4, to: 21, name: '3 tygodnie', short: 'Rytm domu', desc: 'Nauka rytmu domu. Pies pokazuje charakter.' },
+  { n: 3, from: 22, to: 90, name: '3 miesiące', short: 'Zaufanie', desc: 'Budowanie zaufania i więzi.' },
 ];
+
+// Wiek: dokładny albo przybliżony (lata + miesiące w dniu adopcji) albo tylko grupa.
+const AGE_GROUPS = [
+  { key: 'puppy', label: 'Szczeniak', hint: 'do roku' },
+  { key: 'young', label: 'Młody', hint: '1–2 lata' },
+  { key: 'adult', label: 'Dorosły', hint: '' },
+  { key: 'senior', label: 'Senior', hint: '' },
+  { key: 'unknown', label: 'Nie wiem', hint: '' },
+];
+
+function plYears(n) {
+  if (n === 1) return '1 rok';
+  const d = n % 10, t = n % 100;
+  return `${n} ${d >= 2 && d <= 4 && (t < 12 || t > 14) ? 'lata' : 'lat'}`;
+}
+
+// Wiek dziś: wiek w dniu adopcji + czas od adopcji.
+function ageLabel(p) {
+  const a = p && p.age;
+  if (!a) return '';
+  if (Number.isFinite(a.months)) {
+    const since = Math.max(0, Math.floor((dayNumber(p.adopted) - 1) / 30.44));
+    const m = a.months + since;
+    const y = Math.floor(m / 12), rest = m % 12;
+    const txt = y === 0 ? `${m} mies.` : rest && !a.approx ? `${plYears(y)} i ${rest} mies.` : plYears(y);
+    return (a.approx ? 'ok. ' : '') + txt;
+  }
+  const g = AGE_GROUPS.find(x => x.key === a.group);
+  return g && g.key !== 'unknown' ? g.label.toLowerCase() : '';
+}
+
+function ageFields(p) {
+  const a = (p && p.age) || {};
+  const y = Number.isFinite(a.months) ? Math.floor(a.months / 12) : '';
+  const m = Number.isFinite(a.months) ? a.months % 12 : '';
+  return `
+    <fieldset class="agefield">
+      <legend>Ile pies ma lat?</legend>
+      <div class="chips" role="radiogroup" aria-label="Wiek w przybliżeniu">
+        ${AGE_GROUPS.map(g => `<label class="chip radio"><input type="radio" name="age-group" value="${g.key}" ${a.group === g.key ? 'checked' : ''}><span>${esc(g.label)}${g.hint ? ` <small>${esc(g.hint)}</small>` : ''}</span></label>`).join('')}
+      </div>
+      <p class="small muted" style="margin:12px 0 0">Albo wpisz wiek, który podało schronisko:</p>
+      <div class="agerow">
+        <label>Lata<input id="age-y" type="number" inputmode="numeric" min="0" max="25" value="${y}"></label>
+        <label>Miesiące<input id="age-m" type="number" inputmode="numeric" min="0" max="11" value="${m}"></label>
+      </div>
+      <label class="check"><input id="age-approx" type="checkbox" ${a.approx === false ? '' : 'checked'}> To wiek w przybliżeniu</label>
+    </fieldset>`;
+}
+
+function readAgeFields() {
+  const yRaw = document.getElementById('age-y').value.trim();
+  const mRaw = document.getElementById('age-m').value.trim();
+  const group = document.querySelector('input[name="age-group"]:checked')?.value || null;
+  const approx = document.getElementById('age-approx').checked;
+  if (yRaw !== '' || mRaw !== '') {
+    const y = Math.min(25, Math.max(0, parseInt(yRaw || '0', 10) || 0));
+    const m = Math.min(11, Math.max(0, parseInt(mRaw || '0', 10) || 0));
+    const months = y * 12 + m;
+    const derived = months < 12 ? 'puppy' : months < 24 ? 'young' : group && group !== 'puppy' && group !== 'young' ? group : 'adult';
+    return { months, approx, group: derived };
+  }
+  return group ? { months: null, approx: true, group } : null;
+}
 
 const CONTACTS = [
   { kind: 'shelter', label: 'Schronisko', person: true, hint: 'Pierwszy telefon przy każdej wątpliwości.' },
@@ -182,15 +246,15 @@ function ruleChip() {
   return `<a class="rule-chip" href="#/regula">${icon('info', 'sm')}<span>Orientacyjnie. Każdy pies ma swoje tempo.</span>${icon('right', 'sm')}</a>`;
 }
 
-function ruleExplainer() {
+function ruleExplainer(noStages = false) {
   return `
-    <div class="stages3">
+    ${noStages ? '' : `<div class="stages3">
       ${STAGES.map(s => `
         <div class="stage3 s${s.n}">
           <b>${esc(s.name)}</b>
           <span>${esc(s.desc)}</span>
         </div>`).join('')}
-    </div>
+    </div>`}
     <ul class="truths">
       <li>${icon('check', 'sm')}<span><b>To orientacyjna wskazówka, a nie harmonogram.</b> Schroniska używają jej, żeby pokazać, że oswajanie trwa.</span></li>
       <li>${icon('paw', 'sm')}<span><b>Każdy pies ma swoje tempo.</b> Wiek, przeszłość i charakter mają znaczenie. Adaptacja trwa od tygodnia do kilku miesięcy.</span></li>
@@ -457,7 +521,7 @@ function viewStart(editing = false, step = 1) {
     ${band(`
       ${editing ? '' : stepDots(2)}
       <h1>${editing ? 'Zmień dane psa' : 'Twój pies'}</h1>
-      <p class="lead" style="margin:10px 0 0">${editing ? 'Popraw imię, datę albo zdjęcie.' : 'Imię, dzień przyjazdu i zdjęcie, jeśli chcesz.'}</p>`)}
+      <p class="lead" style="margin:10px 0 0">${editing ? 'Popraw imię, datę, wiek albo zdjęcie.' : 'Imię, dzień przyjazdu i wiek.'}</p>`)}
     <div class="wrap">
       <form id="start-form" novalidate>
         <label for="name" style="margin-top:0">Jak ma na imię twój pies?</label>
@@ -465,6 +529,7 @@ function viewStart(editing = false, step = 1) {
         <label for="adopted">Kiedy pies przyjechał (albo przyjedzie) do domu?</label>
         <input id="adopted" name="adopted" type="date" required value="${esc(p?.adopted || todayISO())}">
         <p class="small muted" style="margin:8px 0 0">Ten dzień to dzień 1. Resztę aplikacja policzy sama.</p>
+        ${ageFields(p)}
         <label for="dog-photo">Zdjęcie psa <span class="muted" style="font-weight:600">(nie musisz)</span></label>
         <label class="photo-pick" style="margin:0">
           <span id="dog-avatar">${avatar(p)}</span>
@@ -497,7 +562,7 @@ function viewStart(editing = false, step = 1) {
     if (!name) { err.textContent = 'Wpisz imię psa.'; e.target.name.focus(); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(adopted)) { err.textContent = 'Wybierz datę adopcji.'; e.target.adopted.focus(); return; }
     try {
-      setProfile({ ...(p || {}), name, adopted, photo, remindAt: p?.remindAt || '09:00' });
+      setProfile({ ...(p || {}), name, adopted, photo, age: readAgeFields(), remindAt: p?.remindAt || '09:00' });
     } catch {
       err.textContent = 'Nie udało się zapisać. Spróbuj mniejszego zdjęcia.';
       return;
@@ -520,12 +585,18 @@ function viewIntro() {
         ${stepDots(1)}
         <div class="dog">${DOG_SVG}</div>
         <h1>Witaj w domu</h1>
-        <p class="lead" style="margin:10px 0 0">Przez 90 dni dostaniesz jedną krótką kartę dziennie. Powie ci, co jest dziś normalne i czego dziś nie wymagać.</p>
+        <p class="lead" style="margin:10px 0 0">Jedna krótka karta dziennie przez pierwsze 90 dni.</p>
       </div>`)}
     <div class="wrap">
-      <h2>Jak działa reguła 3-3-3</h2>
-      ${ruleExplainer()}
-      <button class="btn block" id="intro-next" style="margin-top:18px">Dalej</button>
+      <div class="stages3 compact">
+        ${STAGES.map(s => `<div class="stage3 s${s.n}"><b>${esc(s.name)}</b><span>${esc(s.short)}</span></div>`).join('')}
+      </div>
+      <p class="intro-line">${icon('paw', 'sm')}<span>To orientacyjna wskazówka. Każdy pies ma swoje tempo.</span></p>
+      <details class="more">
+        <summary>Dlaczego orientacyjna?</summary>
+        ${ruleExplainer(true)}
+      </details>
+      <button class="btn block" id="intro-next" style="margin-top:18px">Zaczynamy</button>
     </div>
   `, { title: 'Kalendarz 3-3-3' });
   document.getElementById('intro-next').addEventListener('click', () => viewStart(false, 2));
@@ -602,7 +673,7 @@ function viewDay(requested) {
       <div class="hero">
         ${avatar(p)}
         <div class="hero-text">
-          <div class="hero-name">${esc(p.name)}</div>
+          <div class="hero-name">${esc(p.name)}${ageLabel(p) ? ` <span class="hero-age">${esc(ageLabel(p))}</span>` : ''}</div>
           <div class="hero-day">${bigLine}</div>
           <div class="hero-sub">${esc(subLine)}</div>
         </div>
@@ -676,7 +747,7 @@ function viewTimeline() {
       <div class="hero">
         ${avatar(p)}
         <div class="hero-text">
-          <div class="hero-name">${esc(p.name)}</div>
+          <div class="hero-name">${esc(p.name)}${ageLabel(p) ? ` <span class="hero-age">${esc(ageLabel(p))}</span>` : ''}</div>
           <div class="hero-day">${esc(status)}</div>
           <div class="hero-sub">Każda łapka to jeden dzień. Stuknij, żeby zobaczyć kartę.</div>
         </div>

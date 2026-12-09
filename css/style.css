@@ -345,6 +345,33 @@ input[type="tel"]:focus-visible { border-color: var(--ink); outline: none; }
 .wdots i.m-hard { background: var(--m-hard); }
 .week > span { display: flex; flex-direction: column; }
 
+/* Short intro + age */
+.stages3.compact .stage3 { padding: 14px 10px; text-align: center; }
+.stages3.compact .stage3 b { font-size: 19px; }
+.stages3.compact .stage3 span { font-size: 15px; font-weight: 700; color: var(--ink); opacity: .7; margin-top: 4px; }
+.intro-line { display: flex; gap: 10px; align-items: center; font-size: 18px; font-weight: 700; margin: 4px 0 6px; }
+.intro-line .i { color: var(--tan); }
+details.more { margin-top: 6px; }
+details.more summary { cursor: pointer; color: var(--sky-ink); font-weight: 700; padding: 10px 0; min-height: 44px; }
+details.more .truths { margin-top: 6px; }
+
+.hero-age { font-weight: 600; opacity: .75; }
+.hero-age::before { content: "· "; }
+
+fieldset.agefield { border: 0; padding: 0; margin: 18px 0 0; }
+fieldset.agefield legend { font-weight: 700; padding: 0; margin-bottom: 2px; }
+.chip.radio { display: inline-flex; align-items: center; margin: 0; position: relative; }
+.chip.radio input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip.radio span { font-weight: 700; }
+.chip.radio small { font-weight: 600; opacity: .7; font-size: 13px; }
+.chip.radio:has(input:checked) { background: var(--ink); color: #fff; }
+.chip.radio:has(input:focus-visible) { outline: 3px solid var(--sky-ink); outline-offset: 2px; }
+.agerow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.agerow label { margin: 0; font-weight: 600; font-size: 15px; }
+.agerow input { width: 100%; font: inherit; font-size: 17px; color: inherit; background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 10px 14px; min-height: 50px; margin-top: 4px; }
+label.check { display: flex; align-items: center; gap: 10px; font-weight: 600; margin: 12px 0 0; min-height: 44px; }
+label.check input { width: 22px; height: 22px; accent-color: var(--ink); }
+
 /* Splash: the pup lands, wags, blinks, and paw prints walk across */
 #splash {
   position: fixed; inset: 0; z-index: 50; background: var(--sun);

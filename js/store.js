@@ -146,6 +146,16 @@ export function cleanContacts(c) {
   return out;
 }
 
+const AGE_GROUP_KEYS = ['puppy', 'young', 'adult', 'senior', 'unknown'];
+
+function cleanAge(a) {
+  if (!a || typeof a !== 'object') return null;
+  const months = Number.isInteger(a.months) && a.months >= 0 && a.months <= 300 ? a.months : null;
+  const group = AGE_GROUP_KEYS.includes(a.group) ? a.group : null;
+  if (months === null && !group) return null;
+  return { months, approx: a.approx !== false, group };
+}
+
 export async function importData(data) {
   validateImport(data);
   const p = data.profile;
@@ -156,6 +166,7 @@ export async function importData(data) {
     photo: p.photo || null,
     notes: typeof p.notes === 'string' ? p.notes.slice(0, 2000) : '',
     contacts: cleanContacts(p.contacts),
+    age: cleanAge(p.age),
   });
   localStorage.setItem(DAYS_KEY, JSON.stringify(cleanDays(data.days)));
   await clearFirsts();
