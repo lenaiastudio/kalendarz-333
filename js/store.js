@@ -15,6 +15,7 @@ export function setProfile(p) {
 export function clearProfile() {
   localStorage.removeItem(PROFILE_KEY);
   localStorage.removeItem(DAYS_KEY);
+  localStorage.removeItem(PAWS_KEY);
 }
 
 // "Jak minął dzień?": { "2026-12-08": { mood: "calm" | "mixed" | "hard", note: "..." } }
@@ -44,6 +45,30 @@ function cleanDays(d) {
     }
   }
   return out;
+}
+
+// Łapki dane psu przez opiekuna: [{ id, date, text }]
+const PAWS_KEY = 'k333.paws';
+
+export function getPaws() {
+  try { return cleanPaws(JSON.parse(localStorage.getItem(PAWS_KEY))); } catch { return []; }
+}
+
+export function addPaw(p) {
+  const all = getPaws();
+  all.push({ id: p.id, date: p.date, text: String(p.text || '').slice(0, 140) });
+  localStorage.setItem(PAWS_KEY, JSON.stringify(all));
+}
+
+export function removePaw(id) {
+  localStorage.setItem(PAWS_KEY, JSON.stringify(getPaws().filter(p => p.id !== id)));
+}
+
+function cleanPaws(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter(p => p && typeof p.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date || ''))
+    .map(p => ({ id: p.id, date: p.date, text: typeof p.text === 'string' ? p.text.slice(0, 140) : '' }));
 }
 
 let dbPromise = null;
@@ -106,6 +131,7 @@ export async function exportData() {
     exported: new Date().toISOString(),
     profile: getProfile(),
     days: getDays(),
+    paws: getPaws(),
     firsts: await listFirsts(),
   };
 }
@@ -172,6 +198,7 @@ export async function importData(data) {
     celebrated: p.celebrated && typeof p.celebrated === 'object' ? p.celebrated : undefined,
   });
   localStorage.setItem(DAYS_KEY, JSON.stringify(cleanDays(data.days)));
+  localStorage.setItem(PAWS_KEY, JSON.stringify(cleanPaws(data.paws)));
   await clearFirsts();
   for (const f of data.firsts) {
     await saveFirst({

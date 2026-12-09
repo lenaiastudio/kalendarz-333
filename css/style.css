@@ -420,6 +420,19 @@ label.check input { width: 22px; height: 22px; accent-color: var(--ink); }
 .celebrate .ideas span { font-size: 15px; }
 .celebrate .row { justify-content: center; }
 
+/* Łapka dla psa */
+.give { text-align: center; }
+.give .chips { justify-content: center; }
+.give-row { display: flex; gap: 8px; margin-top: 12px; }
+.give-row input { flex: 1; min-width: 0; font: inherit; font-size: 17px; color: inherit; background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 10px 14px; min-height: 50px; }
+.give-row .btn { flex: none; }
+.given { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; text-align: left; }
+.given li { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 12px; padding: 8px 12px; }
+.given li .i { color: var(--tan); flex: none; }
+.given li span { flex: 1; }
+.given li small { color: var(--muted); white-space: nowrap; }
+.given-h { font-size: 16px; margin: 14px 0 0; }
+
 /* Splash: the pup lands, wags, blinks, and paw prints walk across */
 #splash {
   position: fixed; inset: 0; z-index: 50; background: var(--sun);

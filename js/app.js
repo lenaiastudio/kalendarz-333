@@ -1,7 +1,7 @@
 import { loadCards, cardForDay } from './cards.js';
 import {
   getProfile, setProfile, clearProfile, listFirsts, saveFirst, deleteFirst, clearFirsts,
-  exportData, importData, requestPersistence, cleanContacts, getDays, setDay,
+  exportData, importData, requestPersistence, cleanContacts, getDays, setDay, getPaws, addPaw, removePaw,
 } from './store.js';
 import {
   LAST_DAY, dayNumber, dateOfDay, stageOf, todayISO, toISODate, addDays, formatDate, formatDateShort, pluralDni, parseISODate,
@@ -426,7 +426,7 @@ function moodSummary(p, today) {
   const any = Object.keys(getDays()).length > 0;
   if (!any) {
     return `<section class="panel"><h2>${icon('paw')}Jak mijają dni</h2>
-      <p style="margin:0">Pod kartą dnia zaznacz, jak minął dzień: spokojnie, różnie czy trudno. Na Drodze zobaczysz, jak zmieniają się kolejne tygodnie.</p></section>`;
+      <p style="margin:0">Pod kartą dnia zaznacz, jak minął dzień: spokojnie, różnie czy trudno. Z czasem pojawi się porównanie kolejnych tygodni.</p></section>`;
   }
   const cmp = weekCompare(p, end);
   return `
@@ -706,6 +706,7 @@ function viewDay(requested) {
       ${renderSources(card.sources)}
       ${canCheck ? `<section class="panel checkin" id="checkin">${checkinInner(p, day, isToday)}</section>` : ''}
       ${ask}
+      ${canCheck ? `<section class="panel give" id="give">${giveInner(p, pl, day)}</section>` : ''}
       ${p.notes ? `
         <section class="panel notes-panel">
           <h2>${icon('paw')}Ze schroniska: na co uważać</h2>
@@ -720,6 +721,56 @@ function viewDay(requested) {
   if (canCheck) bindCheckin(p, day, isToday);
   if (ask) bindPaceAsk();
   bindCelebration();
+  if (canCheck) bindGive(p, day);
+}
+
+// ---------- łapka dla psa ----------
+
+// Podpowiedzi, za co dać łapkę, zależą od etapu. Własny powód też się liczy.
+const PAW_IDEAS = [
+  ['Jedzenie przy mnie', 'Wyjście z kryjówki', 'Spokojna noc', 'Siku na spacerze', 'Pierwsze podejście do mnie'],
+  ['Podejście bez zachęty', 'Smakołyk wzięty na spacerze', 'Chwila samotności bez stresu', 'Spokój przy gościu', 'Zaproszenie do zabawy'],
+  ['Drzemka przy mnie', 'Szybki spokój po hałasie', 'Przyjście na zawołanie', 'Spokój w nowym miejscu', 'Szukanie u mnie otuchy'],
+];
+
+function giveInner(p, pl, day) {
+  const iso = isoOfDay(p, day);
+  const given = getPaws().filter(x => x.date === iso);
+  const ideas = PAW_IDEAS[pl.stageOf(day) - 1];
+  return `
+    <h2>${icon('paw')}Łapka dla psa</h2>
+    <p class="small" style="margin:0 0 10px">Zauważyłeś albo zauważyłaś coś dobrego? Zapisz łapkę. Podpowiedzi pasują do etapu, możesz też wpisać własny powód.</p>
+    <div class="chips" aria-label="Podpowiedzi">
+      ${ideas.map(i => `<button type="button" class="chip" data-paw-idea="${esc(i)}">${esc(i)}</button>`).join('')}
+    </div>
+    <div class="give-row">
+      <input id="paw-text" type="text" maxlength="140" placeholder="Za co?" aria-label="Za co łapka">
+      <button class="btn" type="button" id="paw-give">${icon('paw', 'sm')}Daj łapkę</button>
+    </div>
+    ${given.length ? `<ul class="given">${given.map(g => `<li>${icon('paw', 'sm')}<span>${esc(g.text || 'Łapka bez powodu')}</span><button class="linkbtn" data-paw-del="${esc(g.id)}" aria-label="Cofnij łapkę: ${esc(g.text)}">Cofnij</button></li>`).join('')}</ul>` : ''}
+    <p class="small muted" style="margin:10px 0 0">Łapka w aplikacji zostaje dla was na pamiątkę. Psu daj nagrodę od razu, w chwili dobrego zachowania: smakołyk, pochwałę albo zabawę.</p>`;
+}
+
+function bindGive(p, day) {
+  const box = document.getElementById('give');
+  if (!box) return;
+  const iso = isoOfDay(p, day);
+  const pl = PL();
+  box.addEventListener('click', e => {
+    const idea = e.target.closest('[data-paw-idea]');
+    if (idea) { document.getElementById('paw-text').value = idea.dataset.pawIdea; document.getElementById('paw-text').focus(); return; }
+    const del = e.target.closest('[data-paw-del]');
+    if (del) { removePaw(del.dataset.pawDel); box.innerHTML = giveInner(p, pl, day); return; }
+    if (e.target.closest('#paw-give')) {
+      const text = document.getElementById('paw-text').value.trim();
+      addPaw({ id: uid(), date: iso, text });
+      toast('Łapka zapisana');
+      box.innerHTML = giveInner(p, pl, day);
+    }
+  });
+  box.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id === 'paw-text') { e.preventDefault(); box.querySelector('#paw-give').click(); }
+  });
 }
 
 // ---------- łapki i świętowanie ----------
@@ -732,7 +783,8 @@ async function pawCount(p) {
   const days = Object.keys(getDays()).filter(iso => iso >= from).length;
   const firsts = (await listFirsts()).length;
   const stages = pl.ends.filter(e => today > e).length;
-  return { days, firsts, stages, total: days + firsts + stages };
+  const given = getPaws().length;
+  return { days, firsts, stages, given, total: days + firsts + stages + given };
 }
 
 function pluralPaws(n) {
@@ -743,17 +795,22 @@ function pluralPaws(n) {
 async function pawsPanel(p) {
   const c = await pawCount(p);
   const shown = Math.min(c.total, 30);
+  const recent = getPaws().slice(-5).reverse();
   return `
     <section class="panel paws-panel">
       <h2>${icon('paw')}Wasze łapki</h2>
       <p class="paws-total">${pluralPaws(c.total)}</p>
       ${shown ? `<div class="paws-row" aria-hidden="true">${Array.from({ length: shown }, () => icon('paw', 'sm')).join('')}${c.total > shown ? `<b>+${c.total - shown}</b>` : ''}</div>` : ''}
       <ul class="paws-why">
+        <li><b>${c.given}</b> od ciebie dla psa</li>
         <li><b>${c.days}</b> za zapisane dni</li>
         <li><b>${c.firsts}</b> za pierwsze razy</li>
         <li><b>${c.stages}</b> za przebyte etapy</li>
       </ul>
-      <p class="small muted" style="margin:10px 0 0">Łapki zbierasz za uważność. Tempo psa nie ma na nie wpływu.</p>
+      ${recent.length ? `
+        <h3 class="given-h">Ostatnie łapki od ciebie</h3>
+        <ul class="given">${recent.map(g => `<li>${icon('paw', 'sm')}<span>${esc(g.text || 'Łapka bez powodu')}</span><small>${esc(formatDateShort(parseISODate(g.date)))}</small></li>`).join('')}</ul>` : ''}
+      <p class="small muted" style="margin:10px 0 0">Każda łapka zapisuje dobrą chwilę. Tempo psa nie ma na nie wpływu.</p>
     </section>`;
 }
 
