@@ -403,6 +403,23 @@ label.check input { width: 22px; height: 22px; accent-color: var(--ink); }
 .stage > p.small { text-align: center; }
 .cover .lead, .cover h1 { text-align: center; }
 
+/* Łapki i świętowanie */
+.paws-panel { text-align: center; }
+.paws-total { font-size: 30px; font-weight: 800; margin: 0 0 6px; }
+.paws-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; color: var(--tan); margin-bottom: 8px; }
+.paws-row b { align-self: center; margin-left: 4px; }
+.paws-why { list-style: none; padding: 0; margin: 6px 0 0; display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 15px; }
+.paws-why b { font-size: 18px; }
+.celebrate { background: #fff8dc; border: 2px solid var(--sun); text-align: center; }
+.celebrate-paws { display: flex; justify-content: center; gap: 8px; color: var(--tan); margin-bottom: 4px; }
+.celebrate-paws .i { width: 30px; height: 30px; }
+.celebrate-paws .i:nth-child(2) { transform: translateY(-8px); }
+.celebrate .ideas { list-style: none; padding: 0; margin: 12px 0; text-align: left; display: grid; gap: 8px; }
+.celebrate .ideas li { background: #fff; border-radius: 14px; padding: 10px 14px; }
+.celebrate .ideas b { display: block; }
+.celebrate .ideas span { font-size: 15px; }
+.celebrate .row { justify-content: center; }
+
 /* Splash: the pup lands, wags, blinks, and paw prints walk across */
 #splash {
   position: fixed; inset: 0; z-index: 50; background: var(--sun);

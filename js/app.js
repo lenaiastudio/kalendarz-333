@@ -466,7 +466,10 @@ function bindCheckin(p, day, isToday) {
     if (!b) return;
     const cur = getDays()[iso];
     if (cur && cur.mood === b.dataset.mood) setDay(iso, null);
-    else setDay(iso, { mood: b.dataset.mood, note: cur ? cur.note : '' });
+    else {
+      setDay(iso, { mood: b.dataset.mood, note: cur ? cur.note : '' });
+      if (!cur) toast('Łapka za zapisany dzień');
+    }
     box.innerHTML = checkinInner(p, day, isToday);
     box.querySelector(`[data-mood="${b.dataset.mood}"]`)?.focus();
   });
@@ -696,6 +699,7 @@ function viewDay(requested) {
       ${ruleChip()}
     `)}
     <div class="wrap">
+      ${isToday ? celebration(p, pl, today) : ''}
       ${extra}
       ${card.lead.map(l => `<p class="lead">${rich(l)}</p>`).join('')}
       ${renderSections(card)}
@@ -715,6 +719,107 @@ function viewDay(requested) {
   `, { tab: isToday ? 'dzis' : 'os', title: `${p.name}: ${single ? 'dzień ' + day : card.title}` });
   if (canCheck) bindCheckin(p, day, isToday);
   if (ask) bindPaceAsk();
+  bindCelebration();
+}
+
+// ---------- łapki i świętowanie ----------
+
+// Łapki są za uważność opiekuna, nigdy za tempo psa. Bez serii i bez porównań.
+async function pawCount(p) {
+  const today = dayNumber(p.adopted);
+  const pl = PL();
+  const from = p.adopted;
+  const days = Object.keys(getDays()).filter(iso => iso >= from).length;
+  const firsts = (await listFirsts()).length;
+  const stages = pl.ends.filter(e => today > e).length;
+  return { days, firsts, stages, total: days + firsts + stages };
+}
+
+function pluralPaws(n) {
+  const d = n % 10, t = n % 100;
+  return `${n} ${n === 1 ? 'łapka' : d >= 2 && d <= 4 && (t < 12 || t > 14) ? 'łapki' : 'łapek'}`;
+}
+
+async function pawsPanel(p) {
+  const c = await pawCount(p);
+  const shown = Math.min(c.total, 30);
+  return `
+    <section class="panel paws-panel">
+      <h2>${icon('paw')}Wasze łapki</h2>
+      <p class="paws-total">${pluralPaws(c.total)}</p>
+      ${shown ? `<div class="paws-row" aria-hidden="true">${Array.from({ length: shown }, () => icon('paw', 'sm')).join('')}${c.total > shown ? `<b>+${c.total - shown}</b>` : ''}</div>` : ''}
+      <ul class="paws-why">
+        <li><b>${c.days}</b> za zapisane dni</li>
+        <li><b>${c.firsts}</b> za pierwsze razy</li>
+        <li><b>${c.stages}</b> za przebyte etapy</li>
+      </ul>
+      <p class="small muted" style="margin:10px 0 0">Łapki zbierasz za uważność. Tempo psa nie ma na nie wpływu.</p>
+    </section>`;
+}
+
+const CELEBRATE = [
+  {
+    title: 'Wyciszenie za wami',
+    ideas: [
+      ['Spacer na węszenie', 'Krótki, spokojny, w znanym miejscu. Pies wącha, ile chce.'],
+      ['Gryzak w jego kąciku', 'Daj go tam, gdzie nikt mu nie przeszkadza, i nie zabieraj z pyska.'],
+      ['Zdjęcie do albumu', 'Na pamiątkę pierwszych dni.'],
+      ['Cichy wieczór', 'Bez gości i nowych miejsc.'],
+    ],
+  },
+  {
+    title: 'Rytm domu złapany',
+    ideas: [
+      ['Nowa spokojna trasa', 'Z dala od tłumu i ruchliwych ulic.'],
+      ['Zabawka z jedzeniem', 'Mata do lizania albo kong z karmą. Podawaj w spokojnym miejscu.'],
+      ['Ulubiona zabawa', 'Taka, którą pies już zna i lubi.'],
+      ['Zdjęcie do albumu', 'Porównaj je z pierwszym.'],
+    ],
+  },
+  {
+    title: 'Trzy etapy za wami',
+    ideas: [
+      ['Wycieczka w spokojne miejsce', 'Jeśli pies dobrze znosi nowości. Jeśli nie, wybierz znaną trasę.'],
+      ['Nowa zabawka', 'Pokaż ją w domu, gdzie pies czuje się pewnie.'],
+      ['Pamiątka', 'Wydrukuj album z pierwszymi razami.'],
+    ],
+  },
+];
+
+// Panel pojawia się po zakończeniu etapu i znika po zamknięciu.
+function celebration(p, pl, today) {
+  if (today < 2) return '';
+  const done = pl.ends.map((e, i) => (today > e ? i + 1 : 0)).filter(Boolean);
+  const s = done.reverse().find(n => !(p.celebrated || {})[n]);
+  if (!s) return '';
+  const c = CELEBRATE[s - 1];
+  return `
+    <section class="panel celebrate" id="celebrate" data-stage="${s}">
+      <div class="celebrate-paws" aria-hidden="true">${icon('paw')}${icon('paw')}${icon('paw')}</div>
+      <h2>${esc(c.title)}</h2>
+      <p>Za ten etap masz nową łapkę na Drodze. Ty i ${esc(p.name)} możecie go uczcić po swojemu. Kilka spokojnych pomysłów:</p>
+      <ul class="ideas">
+        ${c.ideas.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}
+      </ul>
+      <p class="small muted">Pies nie połączy nagrody z etapem. Świętujecie razem, dla przyjemności. Przy nauce nagradzaj od razu, w chwili dobrego zachowania.</p>
+      <div class="row">
+        <button class="btn" data-done="album">${icon('camera', 'sm')}Dodaj zdjęcie</button>
+        <button class="btn soft" data-done="close">Zamknij</button>
+      </div>
+    </section>`;
+}
+
+function bindCelebration() {
+  const box = document.getElementById('celebrate');
+  if (!box) return;
+  box.addEventListener('click', e => {
+    const b = e.target.closest('[data-done]');
+    if (!b) return;
+    const p = getProfile();
+    setProfile({ ...p, celebrated: { ...(p.celebrated || {}), [box.dataset.stage]: true } });
+    if (b.dataset.done === 'album') location.hash = '#/pierwsze';
+    else viewDay();
+  });
 }
 
 // ---------- tempo psa: wydłużanie etapów ----------
@@ -830,7 +935,8 @@ function viewPace() {
   });
 }
 
-function viewTimeline() {
+async function viewTimeline() {
+  const paws = await pawsPanel(getProfile());
   const p = getProfile();
   const today = dayNumber(p.adopted);
   const days = getDays();
@@ -891,6 +997,7 @@ function viewTimeline() {
       ${ruleChip()}
     `)}
     <div class="wrap">
+      ${paws}
       ${moodSummary(p, today)}
       ${stageBlocks}
     </div>
@@ -979,7 +1086,7 @@ async function viewFirsts() {
     try {
       await saveFirst({ id: uid(), date, text: t, photo: photoData, created: new Date().toISOString() });
       requestPersistence();
-      toast('Zapisane');
+      toast('Zapisane. Łapka za pierwszy raz');
       viewFirsts();
     } catch {
       err.textContent = 'Nie udało się zapisać. Może brakuje miejsca na telefonie.';
