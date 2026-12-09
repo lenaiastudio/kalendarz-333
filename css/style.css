@@ -121,6 +121,21 @@ p { margin: 0 0 12px; }
 .sec.other { background: var(--paper); border: 1px solid var(--line); }
 .sec li, .sec p { color: var(--ink); }
 
+/* Widzę to dziś */
+.sec .seen-list li { padding-left: 0; margin: 4px 0; }
+.sec .seen-list li::before { display: none; }
+.seen { display: flex; align-items: flex-start; gap: 12px; width: 100%; min-height: 44px; padding: 8px 6px; margin: 0; border: 0; border-radius: 12px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.seen:hover { background: rgba(255, 255, 255, .55); }
+.seen-box { flex: none; width: 26px; height: 26px; margin-top: 1px; border-radius: 50%; border: 2px solid var(--leaf-ink); background: #fff; display: grid; place-items: center; color: #fff; }
+.seen[aria-pressed="true"] .seen-box { background: var(--leaf-ink); }
+.seen-box svg { width: 16px; height: 16px; }
+.seen-text em { display: block; font-style: normal; font-size: 14px; font-weight: 700; color: var(--leaf-ink); margin-top: 2px; }
+.seen-why { font-size: 14px; color: var(--muted) !important; margin: 8px 0 0; text-align: center; }
+.seen-hint { font-size: 15px; background: #fff; border-radius: 12px; padding: 10px 12px; margin: 10px 0 0; }
+.seen-panel h3 { font-size: 15px; margin: 14px 0 4px; color: var(--leaf-ink); }
+.seen-panel ul { margin: 0; padding-left: 20px; }
+.seen-panel li { margin: 3px 0; }
+
 .sources { font-size: 14px; color: var(--muted); margin: 14px 2px 0; }
 .sources p { margin: 0 0 4px; }
 .sources a { color: var(--muted); overflow-wrap: anywhere; }

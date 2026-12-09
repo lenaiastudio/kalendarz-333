@@ -1,7 +1,7 @@
 import { loadCards, cardForDay } from './cards.js';
 import {
   getProfile, setProfile, clearProfile, listFirsts, saveFirst, deleteFirst, clearFirsts,
-  exportData, importData, requestPersistence, cleanContacts, getDays, setDay, getPaws, addPaw, removePaw,
+  exportData, importData, requestPersistence, cleanContacts, getDays, setDay, getPaws, addPaw, removePaw, getSeen, setSeen,
 } from './store.js';
 import {
   LAST_DAY, dayNumber, dateOfDay, stageOf, todayISO, toISODate, addDays, formatDate, formatDateShort, pluralDni, parseISODate,
@@ -482,13 +482,83 @@ function bindCheckin(p, day, isToday) {
 
 // ---------- karta ----------
 
-function renderSections(card) {
-  return card.sections.map(s => `
-    <section class="sec ${s.kind}">
+// check: { p, pl, day } gdy punkty z „Co jest dziś normalne” można zaznaczać.
+function renderSections(card, check) {
+  return card.sections.map(s => {
+    const tick = check && s.kind === 'normal' && s.items.length;
+    return `
+    <section class="sec ${s.kind}"${tick ? ' id="seen"' : ''}>
       <div class="sec-head"><span class="sec-ico">${icon(SECTION_ICON[s.kind], 'sm')}</span><h3>${esc(s.title)}</h3></div>
       ${s.text.map(t => `<p>${rich(t)}</p>`).join('')}
-      ${s.items.length ? `<ul>${s.items.map(i => `<li>${rich(i)}</li>`).join('')}</ul>` : ''}
-    </section>`).join('');
+      ${tick ? seenInner(check.p, check.pl, check.day, s.items)
+        : s.items.length ? `<ul>${s.items.map(i => `<li>${rich(i)}</li>`).join('')}</ul>` : ''}
+    </section>`;
+  }).join('');
+}
+
+// ---------- widzę to dziś ----------
+
+// Sygnały stresu wśród punktów kart. Po wyciszeniu pokazują spokojną wskazówkę, bez oceny.
+const STRESS_RE = /stres|drży|nerwow|przestraszon|niespokojn|spięty/i;
+
+function seenInner(p, pl, day, items) {
+  const marked = getSeen()[isoOfDay(p, day)] || [];
+  const stress = day > pl.ends[0] && items.some(i => marked.includes(i) && STRESS_RE.test(i));
+  return `
+    <ul class="seen-list">
+      ${items.map((i, n) => {
+        const on = marked.includes(i);
+        return `<li><button type="button" class="seen" data-seen="${n}" aria-pressed="${on}">
+          <span class="seen-box" aria-hidden="true">${on ? icon('check', 'sm') : ''}</span>
+          <span class="seen-text">${rich(i)}${on ? '<em>Widzę to dziś</em>' : ''}</span>
+        </button></li>`;
+      }).join('')}
+    </ul>
+    <p class="seen-why">Zaznacz to, co widzisz. Pozostałe punkty mogą się nie pojawić.</p>
+    ${stress ? `<p class="seen-hint">Stres bywa normalny także po wyciszeniu, na przykład po zmianach w domu. Jeśli widzisz go codziennie albo się nasila, zadzwoń do schroniska. <a href="#/pomoc">Kontakty</a></p>` : ''}`;
+}
+
+function bindSeen(p, pl, day, items) {
+  const box = document.getElementById('seen');
+  if (!box) return;
+  const iso = isoOfDay(p, day);
+  const head = box.querySelector('.sec-head').outerHTML;
+  box.addEventListener('click', e => {
+    const b = e.target.closest('[data-seen]');
+    if (!b) return;
+    const text = items[Number(b.dataset.seen)];
+    const cur = getSeen()[iso] || [];
+    setSeen(iso, cur.includes(text) ? cur.filter(t => t !== text) : [...cur, text]);
+    box.innerHTML = head + seenInner(p, pl, day, items);
+    box.querySelector(`[data-seen="${b.dataset.seen}"]`)?.focus();
+  });
+}
+
+// Na Drodze: zaznaczenia tydzień po tygodniu.
+function seenSummary(p) {
+  const seen = getSeen();
+  const pl = PL();
+  const weeks = new Map();
+  for (const [iso, list] of Object.entries(seen)) {
+    const d = dayNumber(p.adopted, iso);
+    if (d < 1 || d > pl.last) continue;
+    const w = Math.ceil(d / 7);
+    if (!weeks.has(w)) weeks.set(w, new Map());
+    const m = weeks.get(w);
+    for (const t of list) m.set(t, (m.get(t) || 0) + 1);
+  }
+  if (!weeks.size) return '';
+  const rows = [...weeks.keys()].sort((a, b) => a - b).map(w => `
+    <div class="seen-week">
+      <h3>Tydzień ${w}</h3>
+      <ul>${[...weeks.get(w)].map(([t, n]) => `<li>${rich(t)}${n > 1 ? ` <span class="muted">(${pluralDni(n)})</span>` : ''}</li>`).join('')}</ul>
+    </div>`).join('');
+  return `
+    <section class="panel seen-panel">
+      <h2>${icon('check')}Co widzisz</h2>
+      <p class="small muted" style="margin:0 0 6px">Punkty zaznaczone na kartach dnia, tydzień po tygodniu.</p>
+      ${rows}
+    </section>`;
 }
 
 function renderSources(list) {
@@ -702,7 +772,7 @@ function viewDay(requested) {
       ${isToday ? celebration(p, pl, today) : ''}
       ${extra}
       ${card.lead.map(l => `<p class="lead">${rich(l)}</p>`).join('')}
-      ${renderSections(card)}
+      ${renderSections(card, canCheck ? { p, pl, day } : null)}
       ${renderSources(card.sources)}
       ${canCheck ? `<section class="panel checkin" id="checkin">${checkinInner(p, day, isToday)}</section>` : ''}
       ${ask}
@@ -718,7 +788,11 @@ function viewDay(requested) {
       <a class="btn soft block" href="#/pomoc" style="margin-top:12px">${icon('phone', 'sm')}Kontakty i pomoc</a>
     </div>
   `, { tab: isToday ? 'dzis' : 'os', title: `${p.name}: ${single ? 'dzień ' + day : card.title}` });
-  if (canCheck) bindCheckin(p, day, isToday);
+  if (canCheck) {
+    const normal = card.sections.find(s => s.kind === 'normal' && s.items.length);
+    if (normal) bindSeen(p, pl, day, normal.items);
+    bindCheckin(p, day, isToday);
+  }
   if (ask) bindPaceAsk();
   bindCelebration();
   if (canCheck) bindGive(p, day);
@@ -1056,6 +1130,7 @@ async function viewTimeline() {
     <div class="wrap">
       ${paws}
       ${moodSummary(p, today)}
+      ${seenSummary(p)}
       ${stageBlocks}
     </div>
   `, { tab: 'os', title: 'Droga' });

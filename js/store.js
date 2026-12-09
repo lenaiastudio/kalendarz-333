@@ -16,6 +16,32 @@ export function clearProfile() {
   localStorage.removeItem(PROFILE_KEY);
   localStorage.removeItem(DAYS_KEY);
   localStorage.removeItem(PAWS_KEY);
+  localStorage.removeItem(SEEN_KEY);
+}
+
+// Zaznaczone punkty z „Co jest dziś normalne”: { "2026-12-08": ["Je mało.", ...] }
+const SEEN_KEY = 'k333.seen';
+
+export function getSeen() {
+  try { return cleanSeen(JSON.parse(localStorage.getItem(SEEN_KEY))); } catch { return {}; }
+}
+
+export function setSeen(iso, list) {
+  const all = getSeen();
+  if (list && list.length) all[iso] = list.map(t => String(t).slice(0, 300)).slice(0, 20);
+  else delete all[iso];
+  localStorage.setItem(SEEN_KEY, JSON.stringify(all));
+}
+
+function cleanSeen(s) {
+  const out = {};
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return out;
+  for (const [k, v] of Object.entries(s)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !Array.isArray(v)) continue;
+    const list = v.filter(t => typeof t === 'string' && t).map(t => t.slice(0, 300)).slice(0, 20);
+    if (list.length) out[k] = list;
+  }
+  return out;
 }
 
 // "Jak minął dzień?": { "2026-12-08": { mood: "calm" | "mixed" | "hard", note: "..." } }
@@ -132,6 +158,7 @@ export async function exportData() {
     profile: getProfile(),
     days: getDays(),
     paws: getPaws(),
+    seen: getSeen(),
     firsts: await listFirsts(),
   };
 }
@@ -199,6 +226,7 @@ export async function importData(data) {
   });
   localStorage.setItem(DAYS_KEY, JSON.stringify(cleanDays(data.days)));
   localStorage.setItem(PAWS_KEY, JSON.stringify(cleanPaws(data.paws)));
+  localStorage.setItem(SEEN_KEY, JSON.stringify(cleanSeen(data.seen)));
   await clearFirsts();
   for (const f of data.firsts) {
     await saveFirst({
